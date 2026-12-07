@@ -1209,9 +1209,11 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
         )
         .join("")}</div>`
     : "";
-  const notice = t.notice
-    ? `<p style="font-size:12px;line-height:1.5;color:#55555a;background:${panel};padding:10px 14px;border-radius:4px;margin:22px 0 0">${esc(t.notice)}</p>`
-    : "";
+  // The sector legal line in the footer already covers it; the box is only for clients without one.
+  const notice =
+    t.notice && !kit.legal
+      ? `<p style="font-size:12px;line-height:1.5;color:#55555a;background:${panel};padding:10px 14px;border-radius:4px;margin:22px 0 0">${esc(t.notice)}</p>`
+      : "";
   return `<div style="background:${t.canvas};padding:24px 0;font-family:${SANS}"><div style="max-width:600px;margin:0 auto;background:#fff;overflow:hidden;border-radius:${Math.min(radius, 10)}px">${band}${nav}<div style="padding:30px 32px 8px">${body}${notice}</div><div style="padding:18px 32px 26px;border-top:1px solid #eee;margin-top:20px"><p style="font-size:12px;color:#8a8a8e;margin:0">${esc(brand)}${ownSite} · You receive this email because you subscribed. <a href="#unsubscribe" style="color:#8a8a8e">Unsubscribe</a></p>${legal}</div></div></div>`;
 }
 
