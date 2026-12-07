@@ -997,7 +997,11 @@ export function validateEmailProposal(
       " " +
       instruction +
       " " +
-      documents.map((d) => d.content).join(" ")
+      documents
+        .map((d) => d.content)
+        .join(" ")
+        // Fact labels such as W5 are not numbers anyone may quote.
+        .replace(/\bW\d{1,2}\b/g, "")
     ).match(/\d+(?:[.,]\d+)?/g) || [],
   );
   const added = [

@@ -1729,6 +1729,19 @@ export const eloqua: ModuleDefinition = {
   analyzeEntity: "campaign",
   draftTypes: [
     {
+      id: "nurture_program",
+      label: "Nurture program",
+      fields: [
+        { key: "name", label: "Program name" },
+        { key: "goal", label: "Goal" },
+        { key: "audience", label: "Audience", multiline: true },
+        { key: "summary", label: "Steps", multiline: true },
+        { key: "projection", label: "Projection (measured rates)", multiline: true },
+        { key: "program", label: "Program (JSON for the builder)", multiline: true },
+      ],
+      prefill: () => ({ name: "", goal: "", audience: "", summary: "", projection: "", program: "" }),
+    },
+    {
       id: "campaign_brief",
       label: "Campaign review brief",
       fields: [

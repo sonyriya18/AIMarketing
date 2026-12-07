@@ -5,9 +5,9 @@ One platform, four applications, one sign-in:
 | Application | What it is for |
 |---|---|
 | **Oracle Responsys** | Responsys Campaign Intelligence (its own screens, calculations and AI). Opens inside the platform with the same sign-in, straight into the client's account. Campaign emails follow the client: Amil Dental copy, colours and website offers for Amil; Dan Murphy's copy, green brand and 18+ responsible-drinking wording for Endeavour Group. |
-| **Oracle Eloqua** | Campaigns, emails, nurture programs, forms, engagement, plus campaign and content recommendations. Email Builder in the client's brand (logo, colours, website, legal line) with **Refine with AI**: ask for changes in your own words, review the proposal, then apply it. |
-| **Oracle Unity** | Customer profiles, data quality, audiences, identity links, consent, plus fix-it recommendations. Audience Builder with client-specific AI audience ideas. |
-| **Oracle Infinity** | Website and app behaviour, journeys, conversions, drop-off, tracking quality, plus improvement recommendations. Journey Flow with "Improve this journey with AI". |
+| **Oracle Eloqua** | Campaigns, emails, nurture programs, forms, engagement, plus campaign and content recommendations. Email Builder in the client's brand (logo, colours, website, legal line) with **Refine with AI**, and a **Nurture Program Builder**: AI designs a multi-step program (emails, waits, engagement decisions) in the client's voice, projected from your measured rates (opens, clicks, form submissions, MQLs); edit any step and save it for review. |
+| **Oracle Unity** | Customer profiles, data quality, audiences, identity links, consent, plus fix-it recommendations. Audience Builder with client-specific AI audience ideas, and an **Activation plan** for any audience: who can really be reached by email or SMS, which destinations they fit, what blocks the rest (missing fields, denied, expired or missing consent, unlinked identities) and AI next steps. |
+| **Oracle Infinity** | Website and app behaviour, journeys, conversions, drop-off, tracking quality, plus improvement recommendations. Journey Flow with "Improve this journey with AI", and **Journey What-If**: the measured funnel from events; raise any step and see projected conversions, with page evidence and AI fix suggestions per step. |
 
 Clients included as templates: **Endeavour Group** and **Amil Dental** (logo, official website, facts with sources, marketing rules the AI follows, timezone and currency). Add any other business with **Other account**.
 

@@ -4,6 +4,7 @@
 // server (/sources/:id/studio); this file only arranges and draws them.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useClientBrand, useLogoData, sectorLegal } from "./Brand";
+import { ActivationPanel, JourneyWhatIf, NurtureBuilder } from "./Advanced";
 import type { Brand } from "../shared/clients";
 import {
   ArrowDownRight,
@@ -1837,6 +1838,14 @@ export function AudienceBuilder({
         </div>
       </div>
       <ErrorBox error={error} />
+      <ActivationPanel
+        source={source}
+        report={report}
+        definition={toDef(conds)}
+        name={name}
+        ready={!!preview && conds.length > 0}
+        notify={notify}
+      />
     </Panel>
   );
 }
@@ -2037,8 +2046,34 @@ export function BuilderPage({
   const [view, setView] = useState("builder");
   const client = useClientBrand();
   const who = client.displayName ? ` for ${client.displayName}` : "";
+  const subTabs = (label: string, tabs: [string, string][]) => (
+    <div className="sub-tabs" role="group" aria-label={label}>
+      {tabs.map(([id, text]) => (
+        <button
+          key={id}
+          className={view === id ? "active" : ""}
+          aria-pressed={view === id}
+          onClick={() => setView(id)}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
   if (app === "eloqua")
-    return <EmailBuilder source={source} report={report} notify={notify} />;
+    return (
+      <>
+        {subTabs("Email tools", [
+          ["builder", "Email Builder"],
+          ["program", "Nurture Program Builder"],
+        ])}
+        {view === "program" ? (
+          <NurtureBuilder source={source} report={report} notify={notify} />
+        ) : (
+          <EmailBuilder source={source} report={report} notify={notify} />
+        )}
+      </>
+    );
   if (app === "unity")
     return (
       <>
@@ -2065,8 +2100,22 @@ export function BuilderPage({
         {view === "identity" && <StudioFlows studio={studio} />}
       </>
     );
+  if (view === "whatif")
+    return (
+      <>
+        {subTabs("Journey tools", [
+          ["builder", "Journey flow"],
+          ["whatif", "Journey What-If"],
+        ])}
+        <JourneyWhatIf source={source} report={report} />
+      </>
+    );
   return (
     <>
+      {subTabs("Journey tools", [
+        ["builder", "Journey flow"],
+        ["whatif", "Journey What-If"],
+      ])}
       {onAsk && (
         <Panel
           title="Improve this journey with AI"

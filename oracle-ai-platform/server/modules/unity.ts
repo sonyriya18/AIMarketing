@@ -1279,6 +1279,18 @@ export const unity: ModuleDefinition = {
   analyzeEntity: "segment",
   draftTypes: [
     {
+      id: "activation_plan",
+      label: "Audience activation plan",
+      fields: [
+        { key: "audience", label: "Audience", multiline: true },
+        { key: "definition", label: "Typed definition (JSON)", multiline: true },
+        { key: "reach", label: "Who can be reached", multiline: true },
+        { key: "destinations", label: "Destinations", multiline: true },
+        { key: "actions", label: "Next steps", multiline: true },
+      ],
+      prefill: () => ({ audience: "", definition: "", reach: "", destinations: "", actions: "" }),
+    },
+    {
       id: "segment_definition",
       label: "Audience definition draft",
       fields: [
@@ -1453,6 +1465,14 @@ export function validateDefinition(
   return d;
 }
 export function previewDefinition(d: Definition, profiles: RecordData[]) {
+  return {
+    count: matchingMasters(d, profiles).length,
+    basis:
+      "Distinct master IDs (unlinked source records counted individually) in the active local snapshot whose linked records satisfy the conditions. Not a native Unity segment count.",
+  };
+}
+/** Master IDs (or "source:<id>" for unlinked records) whose linked records satisfy the definition. */
+export function matchingMasters(d: Definition, profiles: RecordData[]): string[] {
   const test = (p: RecordData, c: Condition) => {
     const v = p[c.field];
     switch (c.operator) {
@@ -1489,17 +1509,13 @@ export function previewDefinition(d: Definition, profiles: RecordData[]) {
     const k = text(p.masterId) || "source:" + p.id;
     byMaster.set(k, [...(byMaster.get(k) || []), p]);
   }
-  let n = 0;
-  for (const recs of byMaster.values()) {
+  const out: string[] = [];
+  for (const [k, recs] of byMaster) {
     const ok =
       d.match === "all"
         ? d.conditions.every((c) => recs.some((p) => test(p, c)))
         : d.conditions.some((c) => recs.some((p) => test(p, c)));
-    if (ok) n++;
+    if (ok) out.push(k);
   }
-  return {
-    count: n,
-    basis:
-      "Distinct master IDs (unlinked source records counted individually) in the active local snapshot whose linked records satisfy the conditions. Not a native Unity segment count.",
-  };
+  return out;
 }
