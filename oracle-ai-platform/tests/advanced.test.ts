@@ -6,6 +6,9 @@ vi.mock("../server/http", () => ({ secureRequest: vi.fn() }));
 import { secureRequest } from "../server/http";
 import * as A from "../server/advanced";
 import { CLIENT_TEMPLATES } from "../shared/clients";
+import { clientLinks } from "../shared/email-kit";
+import { clientExample } from "../server/examples-client";
+import { validateEmailProposal, ruleModuleEdit } from "../server/ai";
 import { config } from "../server/config";
 import { clientDocuments } from "../server/brand";
 
@@ -56,7 +59,7 @@ describe("Eloqua nurture programs", () => {
     expect(bm.rates.leadToMql.rate).toBeGreaterThan(0);
     expect(bm.contacts).toBe(40);
   });
-  it("builds a valid client program for every goal, with the client's website on every button", () => {
+  it("builds a valid client program for every goal; buttons go to specific pages of the client's site", () => {
     for (const brand of [amil, endeavour])
       for (const g of Object.keys(A.GOALS) as A.GoalId[]) {
         const p = A.validateProgram(
@@ -68,8 +71,29 @@ describe("Eloqua nurture programs", () => {
           (s) => s.email?.blocks.filter((b) => b.type === "button") || [],
         );
         expect(buttons.length).toBeGreaterThan(0);
-        expect(buttons.every((b) => b.url === brand.website)).toBe(true);
+        const known = new Set(clientLinks(brand).map((l) => l.url));
+        expect(buttons.every((b) => known.has(b.url))).toBe(true);
+        // Not everything to the home page: buttons go to the page they talk about.
+        expect(buttons.some((b) => b.url !== brand.website)).toBe(true);
       }
+  });
+  it("keeps AI program links to the client's link table; link names become page addresses", () => {
+    const p = A.programTemplate("welcome", endeavour, "x");
+    const e = p.steps.find((s) => s.type === "email")!;
+    e.email!.blocks = [
+      { type: "heading", text: "Hi", url: "" },
+      { type: "button", text: "Brands", url: "EG_BRANDS" },
+    ];
+    const e2 = p.steps.filter((s) => s.type === "email")[1]!;
+    e2.email!.blocks = [
+      { type: "button", text: "Go", url: "https://evil.example/x" },
+    ];
+    const v = A.validateProgram(p, endeavour, facts(endeavour));
+    const urls = v.steps
+      .filter((s) => s.type === "email")
+      .map((s) => s.email!.blocks.find((b) => b.type === "button")!.url);
+    expect(urls[0]).toBe("https://www.endeavourgroup.com.au/our-brands");
+    expect(urls[1]).toBe(endeavour.website);
   });
   it("projects contacts step by step from measured rates; decisions split the reach", () => {
     const p = A.programTemplate("welcome", amil, "New members");
@@ -262,5 +286,150 @@ describe("Infinity journey what-if", () => {
     expect(ai.steps).toEqual([
       { step: "add to cart", fixes: ["Show delivery costs on the cart page."] },
     ]);
+  });
+});
+
+describe("Eloqua email modules and link table", () => {
+  const before = {
+    subject: "Hello",
+    preheader: "",
+    blocks: [
+      { type: "heading" as const, text: "Hi", url: "" },
+      {
+        type: "button" as const,
+        text: "Go",
+        url: "https://www.danmurphys.com.au/dm/home",
+      },
+    ],
+  };
+  const links = clientLinks(endeavour);
+  it("accepts 2-column and bullet modules with links from the link table only", () => {
+    const { email } = validateEmailProposal(
+      {
+        subject: "Hello",
+        preheader: "",
+        blocks: [
+          { type: "bullets", text: "Wine\nBeer", url: "https://evil.example" },
+          {
+            type: "columns",
+            text: "Wine\nReds and whites.",
+            url: "DM_WINE",
+            text2: "Beer\nLocal and craft.",
+            url2: "https://evil.example/beer",
+          },
+          {
+            type: "button",
+            text: "Shop spirits",
+            url: "https://www.danmurphys.com.au/list/spirits",
+          },
+        ],
+      },
+      before,
+      "add a 2 column module",
+      [],
+      links,
+    );
+    expect(email.blocks[0]).toMatchObject({ type: "bullets", url: "" });
+    expect(email.blocks[1]).toMatchObject({
+      type: "columns",
+      url: "https://www.danmurphys.com.au/list/wine",
+      text2: "Beer\nLocal and craft.",
+      url2: "",
+    });
+    expect(email.blocks[2]!.url).toBe(
+      "https://www.danmurphys.com.au/list/spirits",
+    );
+  });
+  it("every client has specific pages, all on its official sites over https", () => {
+    for (const b of [amil, endeavour]) {
+      const ls = clientLinks(b);
+      expect(ls.length).toBeGreaterThan(8);
+      for (const l of ls)
+        expect(l.url).toMatch(
+          /^https:\/\/www\.(amildental\.com\.br|endeavourgroup\.com\.au|danmurphys\.com\.au)\//,
+        );
+    }
+  });
+});
+
+describe("Layout edits without an AI key", () => {
+  const email = {
+    subject: "Hello",
+    preheader: "",
+    blocks: [
+      { type: "heading" as const, text: "Hi", url: "" },
+      {
+        type: "text" as const,
+        text: "Accredited dentists across Brazil. X-rays in all plans. Support any time of day.",
+        url: "",
+      },
+      {
+        type: "button" as const,
+        text: "Go",
+        url: "https://www.amildental.com.br/individual-e-familiar/indfamcorretorb2c",
+      },
+    ],
+  };
+  it("adds a 2-column module with the pages the request names, before the button", () => {
+    const r = ruleModuleEdit(
+      email,
+      "Add a 2-column module linking member benefits and payment options",
+      clientLinks(amil),
+    )!;
+    const cols = r.email.blocks[2]!;
+    expect(cols.type).toBe("columns");
+    expect([cols.url, cols.url2].sort()).toEqual([
+      "https://www.amildental.com.br/beneficios-dental",
+      "https://www.amildental.com.br/formasdepagamento",
+    ]);
+    expect(r.email.blocks[3]!.type).toBe("button");
+  });
+  it("turns the main paragraph into bullets, and ignores other requests", () => {
+    const r = ruleModuleEdit(
+      email,
+      "Turn the main points into a bullet list",
+      clientLinks(amil),
+    )!;
+    expect(r.email.blocks[1]).toMatchObject({ type: "bullets" });
+    expect(r.email.blocks[1]!.text.split("\n")).toHaveLength(3);
+    expect(
+      ruleModuleEdit(email, "Make the tone friendlier", clientLinks(amil)),
+    ).toBeNull();
+  });
+});
+
+describe("Client sample data", () => {
+  const raw = (app: string) =>
+    JSON.parse(readFileSync(`examples/${app}.json`, "utf8")) as any[];
+  it("speaks the client's business and keeps every number", () => {
+    const before = raw("eloqua");
+    const dm = clientExample(before, endeavour, "AUD");
+    expect(dm.find((r) => r.id === "C-105")!.name).toBe(
+      "Dan Murphy's spirits range launch (synthetic)",
+    );
+    expect(JSON.stringify(dm)).not.toMatch(/tents|example\.test\/news/);
+    expect(
+      dm.filter((r) => r.type === "opportunity" && r.currency === "AUD").length,
+    ).toBe(22);
+    const nums = (x: any[]) =>
+      JSON.stringify(
+        x.map((r) => Object.values(r).filter((v) => typeof v === "number")),
+      );
+    expect(nums(dm)).toBe(nums(before));
+    const am = clientExample(raw("infinity"), amil, "BRL");
+    expect(
+      am.some(
+        (r) =>
+          r.page ===
+          "/plano-odontologico/dental-bronze-doc-pf/970682_DENTALAPI",
+      ),
+    ).toBe(true);
+    expect(
+      clientExample(raw("unity"), amil, "BRL")
+        .filter((r) => r.type === "profile" && r.country)
+        .every((r) => r.country === "BR"),
+    ).toBe(true);
+    // Other clients keep the general example.
+    expect(clientExample(before, {}, "USD")).toEqual(before);
   });
 });

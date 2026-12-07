@@ -362,12 +362,41 @@ export function framable(
  */
 export const EMBED_CSS =
   '[data-testid="account-brand"]{display:none!important}';
-export function embedStyle(html: string) {
+/**
+ * Runs first in every Responsys page shown inside the platform (no Responsys file changes):
+ *  - a link that names the account (?account=) always opens that account, never its chooser;
+ *  - if Responsys has no session inside the platform, it starts the platform sign-in once;
+ *  - if it still has none (for example the browser blocks its cookie inside the frame), it tells
+ *    the platform, which then explains it and offers to open Responsys in its own tab;
+ *  - the chosen client's logo (sent by the platform) replaces the Oracle mark in Responsys's bar.
+ */
+export function embedScript(platformOrigin: string) {
+  return `(function(){var P=${JSON.stringify(platformOrigin)},q=new URLSearchParams(location.search);
+try{if(q.get('account'))sessionStorage.removeItem('rci.loginPending')}catch(e){}
+if(window.top===window)return;
+function tell(s){try{parent.postMessage({source:'responsys',state:s},P)}catch(e){}}
+var brand=null;function apply(){if(!brand||!brand.logo)return;var im=document.querySelectorAll('img[alt="Oracle"]');for(var i=0;i<im.length;i++){var x=im[i];x.src=brand.logo;x.alt=(brand.name||'Client')+' logo';x.style.width='auto';x.style.maxWidth='150px';x.style.height='36px';x.style.objectFit='contain';x.style.borderRadius='6px';if(!brand.onDark){x.style.background='#fff';x.style.padding='3px 6px'}}}
+window.addEventListener('message',function(e){if(e.origin!==P||!e.data||e.data.source!=='platform')return;brand=e.data;apply();new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true})});
+tell('ready');
+if(q.get('signinError')){tell('signin-error:'+q.get('signinError'));return}
+if(location.pathname.indexOf('/api/')===0)return;
+fetch('/api/v1/session',{credentials:'same-origin'}).then(function(r){
+if(r.ok){try{sessionStorage.removeItem('platform.sso.retry')}catch(e){}tell('signed-in');return}
+if(r.status!==401)return;var n=9;try{n=+(sessionStorage.getItem('platform.sso.retry')||0);sessionStorage.setItem('platform.sso.retry',String(n+1))}catch(e){}
+if(n<1)location.replace('/api/v1/auth/oidc/login?returnTo='+encodeURIComponent(location.pathname+location.search));else tell('no-session')}).catch(function(){})})();`;
+}
+export function embedStyle(html: string, platformOrigin = "") {
   if (html.includes('id="platform-embed"')) return html;
-  const tag = `<style id="platform-embed">${EMBED_CSS}</style>`;
-  return /<\/head>/i.test(html)
-    ? html.replace(/<\/head>/i, tag + "</head>")
-    : tag + html;
+  const style = `<style id="platform-embed">${EMBED_CSS}</style>`;
+  const script = platformOrigin
+    ? `<script id="platform-embed-script">${embedScript(platformOrigin)}</script>`
+    : "";
+  // The script goes first in <head> so it runs before Responsys's own code.
+  if (/<head[^>]*>/i.test(html))
+    return html
+      .replace(/<head([^>]*)>/i, `<head$1>${script}`)
+      .replace(/<\/head>/i, style + "</head>");
+  return script + style + html;
 }
 
 /**
@@ -432,7 +461,10 @@ export function responsysGateway(
             const chunks: Buffer[] = [];
             r.on("data", (c: Buffer) => chunks.push(c));
             r.on("end", () => {
-              const html = embedStyle(Buffer.concat(chunks).toString("utf8"));
+              const html = embedStyle(
+                Buffer.concat(chunks).toString("utf8"),
+                cfg.origin,
+              );
               const headers = framable(r.headers, cfg.origin);
               headers["content-length"] = Buffer.byteLength(html);
               res.writeHead(r.statusCode || 200, headers);

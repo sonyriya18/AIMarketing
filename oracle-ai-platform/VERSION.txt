@@ -1,1 +1,1 @@
-CX Marketing AI Intelligence & Activation Hub - release 2026-12-08 (Eloqua nurture programs, Unity activation plans, Infinity journey what-if)
+CX Marketing AI Intelligence & Activation Hub - release 2026-12-07b (client email brand kits and page links, 2-column and bullet modules, client sample data and Ask AI questions, Oracle-only top bar with client logo in each application, Responsys direct entry for every member)

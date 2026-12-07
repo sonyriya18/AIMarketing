@@ -135,7 +135,6 @@ async function saveReport(title: string) {
 test("company setup and entitled launcher", async () => {
   await page.goto("/");
   await page.screenshot({ path: "test-results/login.png" });
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Work email").fill("admin@example.test");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   // A provider without companies starts on "Choose your account" and adds one.
@@ -561,7 +560,6 @@ test("a viewer sees only granted apps and cannot change data", async ({
   const ctx = await browser.newContext();
   const v = await ctx.newPage();
   await v.goto("/");
-  await v.getByRole("button", { name: "Continue", exact: true }).click();
   await v.getByLabel("Work email").fill("viewer@example.test");
   await v.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(v.getByLabel("Select your application")).toBeVisible();

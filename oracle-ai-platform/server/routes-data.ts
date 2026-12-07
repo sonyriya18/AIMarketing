@@ -2,6 +2,7 @@
 // signed-in user's workspace, application entitlement and source grant.
 import express from "express";
 import { clientDocuments } from "./brand";
+import { clientExample } from "./examples-client";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -339,9 +340,22 @@ export function registerData(api: express.Router, db: Database, cfg: Config) {
         c = requireWorkspace(req, true);
       const p = resolve("examples", source.app + ".json");
       if (!existsSync(p)) throw new HttpError(404, "Example not found");
+      // The example speaks the client's business (its campaigns, pages, audiences and currency).
+      const brand =
+        (
+          await db.query("SELECT brand FROM workspaces WHERE id=$1", [
+            c.workspaceId,
+          ])
+        ).rows[0]?.brand || {};
       const r = parseBatch(source.app, [
         {
-          content: readFileSync(p, "utf8"),
+          content: JSON.stringify(
+            clientExample(
+              JSON.parse(readFileSync(p, "utf8")),
+              brand,
+              String(source.currency || "USD").toUpperCase(),
+            ),
+          ),
           format: "json",
           type: "mixed",
           name: source.app + "-SYNTHETIC-example.json",

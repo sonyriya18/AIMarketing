@@ -7,6 +7,13 @@ import { useClientBrand, useLogoData, sectorLegal } from "./Brand";
 import { ActivationPanel, JourneyWhatIf, NurtureBuilder } from "./Advanced";
 import type { Brand } from "../shared/clients";
 import {
+  clientLinks,
+  emailThemes,
+  linkUrl,
+  type ClientLink,
+  type EmailTheme,
+} from "../shared/email-kit";
+import {
   ArrowDownRight,
   ArrowUpRight,
   Minus,
@@ -851,126 +858,233 @@ export function StudioCompare({
 
 /* ------------------------------- Eloqua: email builder ------------------------------- */
 
+type BlockType =
+  "heading" | "text" | "button" | "image" | "divider" | "columns" | "bullets";
 type Block = {
   id: string;
-  type: "heading" | "text" | "button" | "image" | "divider";
+  type: BlockType;
   text: string;
   url: string;
+  /** Right-hand column of a 2-column module. */
+  text2?: string;
+  url2?: string;
 };
-const STARTERS: Record<
-  string,
-  { subject: string; preheader: string; blocks: Omit<Block, "id">[] }
-> = {
-  blank: { subject: "", preheader: "", blocks: [] },
-  webinar: {
-    subject: "Join our live webinar",
-    preheader: "Save your seat: 45 minutes, practical answers.",
-    blocks: [
-      { type: "heading", text: "Join our live webinar", url: "" },
-      {
-        type: "text",
-        text: "In 45 minutes we show how teams like yours solve this, with time for your questions.",
-        url: "",
-      },
-      {
-        type: "button",
-        text: "Save my seat",
-        url: "https://example.com/webinar",
-      },
-    ],
-  },
-  newsletter: {
-    subject: "This month: three ideas worth your time",
-    preheader: "Short reads picked for you.",
-    blocks: [
-      { type: "heading", text: "This month", url: "" },
-      {
-        type: "text",
-        text: "Three short ideas from our team, chosen for people in your role.",
-        url: "",
-      },
-      { type: "divider", text: "", url: "" },
-      { type: "text", text: "1. Idea one, in a sentence.", url: "" },
-      { type: "button", text: "Read more", url: "https://example.com/blog" },
-    ],
-  },
-  product: {
-    subject: "New: what changed and why it matters",
-    preheader: "The update in one minute.",
-    blocks: [
-      { type: "heading", text: "What's new", url: "" },
-      {
-        type: "text",
-        text: "Here is what changed, who it helps and how to start.",
-        url: "",
-      },
-      {
-        type: "button",
-        text: "See what's new",
-        url: "https://example.com/new",
-      },
-    ],
-  },
+const BLOCK_LABEL: Record<BlockType, string> = {
+  heading: "Heading",
+  text: "Text",
+  button: "Button",
+  image: "Image",
+  divider: "Divider",
+  columns: "2 columns",
+  bullets: "Bullet list",
 };
-/** A first email in the client's voice, using only facts verified on its official website. */
-function clientEmailStarter(
-  b: Brand,
-): { subject: string; preheader: string; blocks: Omit<Block, "id">[] } | null {
-  if (!b.displayName || !b.website) return null;
-  if (b.template === "amil-dental")
-    return {
-      subject: "Care for your smile, any time of day",
-      preheader: "24-hour support and accredited dentists across Brazil.",
+type Starter = {
+  subject: string;
+  preheader: string;
+  theme?: string;
+  blocks: Omit<Block, "id">[];
+};
+/** General starting points; buttons point to the client's own pages (never a placeholder site). */
+function genericStarters(
+  home: (k: "home" | "contact" | "news") => string,
+): Record<string, Starter> {
+  return {
+    blank: { subject: "", preheader: "", blocks: [] },
+    webinar: {
+      subject: "Join our live webinar",
+      preheader: "Save your seat: 45 minutes, practical answers.",
       blocks: [
-        { type: "heading", text: "Your smile, with Amil Dental", url: "" },
+        { type: "heading", text: "Join our live webinar", url: "" },
         {
           type: "text",
-          text: "Get help when you need it: Amil Dental has a 24-hour customer service centre and a 24-hour dental emergency service.",
+          text: "In 45 minutes we show how teams like yours solve this, with time for your questions.",
           url: "",
         },
         {
-          type: "text",
-          text: "Find accredited dentists across Brazil, with X-rays, including panoramic X-rays, in all plans. Plans can be contracted online on the official website.",
+          type: "bullets",
+          text: "What is changing and why it matters\nPractical next steps for your team\nLive questions and answers",
           url: "",
         },
-        { type: "button", text: "Explore dental plans", url: b.website },
+        { type: "button", text: "Save my seat", url: home("contact") },
       ],
-    };
+    },
+    newsletter: {
+      subject: "This month: ideas worth your time",
+      preheader: "Short reads picked for you.",
+      blocks: [
+        { type: "heading", text: "This month", url: "" },
+        {
+          type: "text",
+          text: "Short ideas from our team, chosen for people in your role.",
+          url: "",
+        },
+        {
+          type: "columns",
+          text: "Idea one\nA sentence about the first idea.",
+          url: home("news"),
+          text2: "Idea two\nA sentence about the second idea.",
+          url2: home("home"),
+        },
+        { type: "button", text: "Read more", url: home("news") },
+      ],
+    },
+    product: {
+      subject: "New: what changed and why it matters",
+      preheader: "The update in one minute.",
+      blocks: [
+        { type: "heading", text: "What's new", url: "" },
+        {
+          type: "text",
+          text: "Here is what changed, who it helps and how to start.",
+          url: "",
+        },
+        { type: "button", text: "See what's new", url: home("home") },
+      ],
+    },
+  };
+}
+/** Client emails in each brand kit, using only facts and pages from the official websites. */
+function clientStarters(b: Brand): Record<string, Starter & { label: string }> {
+  const L = (k: string) => linkUrl(b, k);
   if (b.template === "endeavour-group")
     return {
-      subject: "News from Endeavour Group",
-      preheader: "Creating a more sociable future, together.",
-      blocks: [
-        {
-          type: "heading",
-          text: "Creating a more sociable future, together",
-          url: "",
-        },
-        {
-          type: "text",
-          text: "Endeavour Group is Australia's largest retail drinks network and portfolio of licensed hotels, with brands including Dan Murphy's, BWS, ALH and Langtons.",
-          url: "",
-        },
-        {
-          type: "text",
-          text: "Here is our latest update for partners and customers. Visit our website for the full story.",
-          url: "",
-        },
-        { type: "button", text: "Visit Endeavour Group", url: b.website },
-      ],
-    };
-  return {
-    subject: `News from ${b.displayName}`,
-    preheader: b.summary || "Our latest update.",
-    blocks: [
-      { type: "heading", text: `News from ${b.displayName}`, url: "" },
-      {
-        type: "text",
-        text: b.summary || "Here is our latest update.",
-        url: "",
+      "dm-store": {
+        label: "Dan Murphy's – explore the store",
+        theme: "dan-murphys",
+        subject: "Explore the store at Dan Murphy's",
+        preheader:
+          "Wine, beer and spirits on the official website, plus your My Dan's membership.",
+        blocks: [
+          { type: "heading", text: "Find something new to enjoy", url: "" },
+          {
+            type: "text",
+            text: "Dan Murphy's was awarded Canstar Blue's 2026 Most Satisfied Customers award for Best Liquor Retailer. Thank you for shopping with us.",
+            url: "",
+          },
+          {
+            type: "columns",
+            text: "Wine\nReds, whites, rosé and sparkling for every occasion.",
+            url: L("DM_WINE"),
+            text2: "Beer\nLocal, craft and imported beer.",
+            url2: L("DM_BEER"),
+          },
+          {
+            type: "columns",
+            text: "Spirits\nWhisky, gin, rum, vodka and more.",
+            url: L("DM_SPIRITS"),
+            text2:
+              "My Dan's\nSign in to your membership on the official website.",
+            url2: L("DM_MY_DANS"),
+          },
+          { type: "button", text: "Explore the store", url: L("DM_HOME") },
+        ],
       },
-      { type: "button", text: "Visit our website", url: b.website },
-    ],
+      "eg-update": {
+        label: "Endeavour Group – partner update",
+        theme: "endeavour-group",
+        subject: "News from Endeavour Group",
+        preheader: "Creating a more sociable future, together.",
+        blocks: [
+          {
+            type: "heading",
+            text: "Creating a more sociable future, together",
+            url: "",
+          },
+          {
+            type: "text",
+            text: "Endeavour Group is Australia's largest retail drinks network and portfolio of licensed hotels.",
+            url: "",
+          },
+          {
+            type: "bullets",
+            text: "Brands including Dan Murphy's, BWS, ALH, Langtons, Pinnacle Drinks, MixIn and endeavourX\nDan Murphy's: Canstar Blue's 2026 Most Satisfied Customers award for Best Liquor Retailer\nAn AI insights engine for the drinks industry, launched with Quantium",
+            url: "",
+          },
+          {
+            type: "columns",
+            text: "Our brands\nThe retail and hotel brands in our network.",
+            url: L("EG_BRANDS"),
+            text2:
+              "Sustainability\nOur responsibility and community commitments.",
+            url2: L("EG_RESPONSIBILITY"),
+          },
+          { type: "button", text: "Read the latest news", url: L("EG_NEWS") },
+        ],
+      },
+    };
+  if (b.template === "amil-dental")
+    return {
+      "amil-plans": {
+        label: "Amil Dental – dental plans",
+        theme: "amil-dental",
+        subject: "Care for your smile, any time of day",
+        preheader: "24-hour support and accredited dentists across Brazil.",
+        blocks: [
+          { type: "heading", text: "Your smile, with Amil Dental", url: "" },
+          {
+            type: "text",
+            text: "Get help when you need it, with a 24-hour customer service centre and a 24-hour dental emergency service.",
+            url: "",
+          },
+          {
+            type: "bullets",
+            text: "Accredited dentists across Brazil\nX-rays, including panoramic X-rays, in all plans\nContract online; use the plan 24 hours after payment is confirmed",
+            url: "",
+          },
+          {
+            type: "columns",
+            text: "For you and your family\nIndividual and family plans, contracted online.",
+            url: L("AMIL_PLANS_FAMILY"),
+            text2: "For companies\nPlans for small and medium companies.",
+            url2: L("AMIL_PLANS_BUSINESS"),
+          },
+          {
+            type: "button",
+            text: "Explore dental plans",
+            url: L("AMIL_PLANS_FAMILY"),
+          },
+        ],
+      },
+      "amil-benefits": {
+        label: "Amil Dental – member benefits",
+        theme: "amil-dental",
+        subject: "Make the most of your Amil Dental plan",
+        preheader: "Member benefits listed on the official website.",
+        blocks: [
+          { type: "heading", text: "Your member benefits", url: "" },
+          {
+            type: "bullets",
+            text: "Book a first appointment in the app (selected cities in RJ and SP)\nExclusive conditions on Invisalign aligners\nA pharmacy discount",
+            url: "",
+          },
+          {
+            type: "columns",
+            text: "Member area\nManage your plan online.",
+            url: L("AMIL_MEMBER"),
+            text2:
+              "Need help?\nOur 24-hour customer service centre is here for you.",
+            url2: L("AMIL_CONTACT"),
+          },
+          { type: "button", text: "See all benefits", url: L("AMIL_BENEFITS") },
+        ],
+      },
+    };
+  if (!b.displayName || !b.website) return {};
+  return {
+    client: {
+      label: `${b.displayName} email`,
+      subject: `News from ${b.displayName}`,
+      preheader: b.summary || "Our latest update.",
+      blocks: [
+        { type: "heading", text: `News from ${b.displayName}`, url: "" },
+        {
+          type: "text",
+          text: b.summary || "Here is our latest update.",
+          url: "",
+        },
+        { type: "button", text: "Visit our website", url: b.website },
+      ],
+    },
   };
 }
 const esc = (s: string) =>
@@ -985,33 +1099,84 @@ const safeUrl = (u: string) => (/^https:\/\//i.test(u.trim()) ? u.trim() : "#");
 let blockSeq = 0;
 const newId = () => "b" + ++blockSeq;
 
-/** The client's look for emails: logo, colours, website and the legal line for its sector. */
+/** The client's look for emails: brand kit, logo (as image data), link table and legal line. */
 export interface EmailKit {
   logo?: string;
   color?: string;
   accent?: string;
   website?: string;
   legal?: string;
+  theme?: EmailTheme;
+  links?: ClientLink[];
 }
+/** The client's email kit for a brand theme (its first kit by default). */
+export function useEmailKit(themeId?: string): EmailKit {
+  const client = useClientBrand();
+  const themes = useMemo(() => emailThemes(client), [client]);
+  const theme = themes.find((t) => t.id === themeId) || themes[0];
+  const logo = useLogoData(theme?.logo || client.logos?.primary);
+  return useMemo(
+    () => ({
+      logo,
+      color: client.color,
+      accent: client.accent,
+      website: client.website,
+      legal: sectorLegal(client),
+      theme,
+      links: clientLinks(client),
+    }),
+    [logo, client, theme],
+  );
+}
+const SERIF = "Georgia,'Times New Roman',serif",
+  SANS = "Arial,Helvetica,sans-serif";
+/** Column text: the first line is its title, the rest its copy. */
+const splitCol = (s = "") => {
+  const [title = "", ...rest] = s.split("\n");
+  return { title: title.trim(), body: rest.join("\n").trim() };
+};
 export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
-  const ink = kit.color || "#1d1d1f",
-    button = kit.accent || kit.color || "#c74634";
+  const t = kit.theme;
+  const ink = t?.ink || kit.color || "#1d1d1f",
+    button = t?.button || kit.accent || kit.color || "#c74634",
+    buttonInk = t?.buttonInk || "#fff",
+    radius = t ? t.radius : 6,
+    head = t?.font === "serif" ? SERIF : SANS,
+    chev = t?.chevron ? " &rsaquo;" : "",
+    panel = t?.panel || "#f4f4f2";
+  const link = (url: string, label: string) =>
+    `<a href="${esc(safeUrl(url))}" style="color:${ink};font-weight:bold;text-decoration:none;border-bottom:2px solid ${t?.accent || button}">${esc(label)}${chev}</a>`;
+  const col = (text = "", url = "") => {
+    const { title, body } = splitCol(text);
+    // Short titles read as "Explore wine"; longer ones get a plain "Find out more".
+    const cta =
+      title.length <= 14 && !/^for\b/i.test(title)
+        ? `Explore ${/^my\b/i.test(title) ? title : title.toLowerCase()}`
+        : "Find out more";
+    return `<td valign="top" width="50%" style="background:${panel};padding:18px;border-radius:${Math.min(radius, 12)}px"><div>${title ? `<h3 style="font-family:${head};font-size:18px;line-height:1.3;margin:0 0 6px;color:${ink}">${esc(title)}</h3>` : ""}${body ? `<p style="font-size:14px;line-height:1.55;margin:0 0 12px;color:#3a3a3c">${esc(body).replace(/\n/g, "<br>")}</p>` : ""}${url ? link(url, cta) : ""}</div></td>`;
+  };
   const body = blocks
     .map((b) => {
       if (b.type === "heading")
-        return `<h1 style="font-size:24px;line-height:1.3;margin:0 0 12px;color:${ink}">${esc(b.text)}</h1>`;
+        return `<h1 style="font-family:${head};font-size:${t?.font === "serif" ? 28 : 24}px;line-height:1.25;margin:0 0 12px;color:${ink};font-weight:${t?.font === "serif" ? "normal" : "bold"}">${esc(b.text)}</h1>`;
       if (b.type === "text")
         return `<p style="font-size:15px;line-height:1.6;margin:0 0 14px;color:#3a3a3c">${esc(b.text).replace(/\n/g, "<br>")}</p>`;
+      if (b.type === "bullets") {
+        const items = b.text
+          .split("\n")
+          .map((x) => x.replace(/^\s*[-•*]\s*/, "").trim())
+          .filter(Boolean);
+        return `<ul style="margin:0 0 16px;padding:0 0 0 20px;color:#3a3a3c;font-size:15px;line-height:1.6">${items.map((x) => `<li style="margin:0 0 6px;padding-left:4px"><span style="color:#3a3a3c">${esc(x)}</span></li>`).join("")}</ul>`;
+      }
+      if (b.type === "columns")
+        return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:12px 0;margin:6px -12px 18px;width:calc(100% + 24px)"><tr>${col(b.text, b.url)}${col(b.text2, b.url2)}</tr></table>`;
       if (b.type === "button")
-        return `<p style="margin:18px 0"><a href="${esc(safeUrl(b.url))}" style="display:inline-block;background:${button};color:#fff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:bold">${esc(b.text || "Learn more")}</a></p>`;
+        return `<p style="margin:20px 0;${t ? "text-align:center" : ""}"><a href="${esc(safeUrl(b.url))}" style="display:inline-block;background:${button};color:${buttonInk};text-decoration:none;padding:13px 26px;border-radius:${radius}px;font-weight:bold;font-family:${SANS}">${esc(b.text || "Learn more")}${chev}</a></p>`;
       if (b.type === "image")
-        return `<p style="margin:0 0 14px"><img src="${esc(safeUrl(b.url))}" alt="${esc(b.text)}" style="max-width:100%;border-radius:6px"></p>`;
+        return `<p style="margin:0 0 14px"><img src="${esc(safeUrl(b.url))}" alt="${esc(b.text)}" style="max-width:100%;border-radius:${Math.min(radius, 8)}px"></p>`;
       return `<hr style="border:0;border-top:1px solid #e5e5e5;margin:20px 0">`;
     })
     .join("\n");
-  const header = kit.logo
-    ? `<div style="padding:0 0 18px;margin:0 0 22px;border-bottom:3px solid ${button}"><img src="${esc(kit.logo)}" alt="${esc(brand)}" style="height:40px;width:auto;display:block"></div>`
-    : "";
   const site =
     kit.website && /^https:\/\//i.test(kit.website)
       ? ` · <a href="${esc(kit.website)}" style="color:#8a8a8e">${esc(kit.website.replace(/^https:\/\/(www\.)?/i, "").replace(/\/$/, ""))}</a>`
@@ -1019,7 +1184,35 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
   const legal = kit.legal
     ? `<p style="font-size:11px;color:#8a8a8e;margin:8px 0 0">${esc(kit.legal)}</p>`
     : "";
-  return `<div style="background:#f4f4f2;padding:24px 0"><div style="max-width:600px;margin:0 auto;background:#fff;padding:32px;border-radius:8px">${header}${body}<p style="font-size:12px;color:#8a8a8e;margin-top:28px;border-top:1px solid #eee;padding-top:14px">${esc(brand)}${site} · You receive this email because you subscribed. <a href="#unsubscribe" style="color:#8a8a8e">Unsubscribe</a></p>${legal}</div></div>`;
+  if (!t) {
+    const header = kit.logo
+      ? `<div style="padding:0 0 18px;margin:0 0 22px;border-bottom:3px solid ${button}"><img src="${esc(kit.logo)}" alt="${esc(brand)}" style="height:40px;width:auto;display:block"></div>`
+      : "";
+    return `<div style="background:#f4f4f2;padding:24px 0"><div style="max-width:600px;margin:0 auto;background:#fff;padding:32px;border-radius:8px">${header}${body}<p style="font-size:12px;color:#8a8a8e;margin-top:28px;border-top:1px solid #eee;padding-top:14px">${esc(brand)}${site} · You receive this email because you subscribed. <a href="#unsubscribe" style="color:#8a8a8e">Unsubscribe</a></p>${legal}</div></div>`;
+  }
+  const url = (k: string) => kit.links?.find((l) => l.key === k)?.url || "";
+  const home = url(t.homeKey) || kit.website || "";
+  // The footer names the brand's own website (e.g. danmurphys.com.au for Dan Murphy's emails).
+  const ownSite = home
+    ? ` · <a href="${esc(safeUrl(home))}" style="color:#8a8a8e">${esc(home.replace(/^https:\/\/(www\.)?/i, "").replace(/\/.*$/, ""))}</a>`
+    : site;
+  const logo = kit.logo
+    ? `<img src="${esc(kit.logo)}" alt="${esc(t.label)}" style="height:${t.id === "dan-murphys" ? 40 : 36}px;width:auto;display:inline-block;vertical-align:middle">`
+    : `<span style="font-family:${head};font-size:24px;color:${t.bandInk}">${esc(t.label)}</span>`;
+  const band = `<div style="background:${t.band};padding:18px 24px;text-align:center">${home ? `<a href="${esc(safeUrl(home))}">${logo}</a>` : logo}</div>`;
+  const nav = t.nav?.length
+    ? `<div style="background:${t.band};border-top:1px solid rgba(255,255,255,.18);padding:9px 12px;text-align:center;font-family:${SANS};font-size:13px">${t.nav
+        .filter((n) => url(n.key))
+        .map(
+          (n) =>
+            `<a href="${esc(safeUrl(url(n.key)))}" style="color:${t.bandInk};text-decoration:none;margin:0 10px;letter-spacing:.02em">${esc(n.label)}</a>`,
+        )
+        .join("")}</div>`
+    : "";
+  const notice = t.notice
+    ? `<p style="font-size:12px;line-height:1.5;color:#55555a;background:${panel};padding:10px 14px;border-radius:4px;margin:22px 0 0">${esc(t.notice)}</p>`
+    : "";
+  return `<div style="background:${t.canvas};padding:24px 0;font-family:${SANS}"><div style="max-width:600px;margin:0 auto;background:#fff;overflow:hidden;border-radius:${Math.min(radius, 10)}px">${band}${nav}<div style="padding:30px 32px 8px">${body}${notice}</div><div style="padding:18px 32px 26px;border-top:1px solid #eee;margin-top:20px"><p style="font-size:12px;color:#8a8a8e;margin:0">${esc(brand)}${ownSite} · You receive this email because you subscribed. <a href="#unsubscribe" style="color:#8a8a8e">Unsubscribe</a></p>${legal}</div></div></div>`;
 }
 
 export function emailChecks(
@@ -1072,6 +1265,60 @@ export function emailChecks(
   return out;
 }
 
+/** Choose a link by page name from the client's link table, or type another address. */
+function LinkPicker({
+  label,
+  value,
+  links,
+  onChange,
+  optional,
+}: {
+  label: string;
+  value: string;
+  links: ClientLink[];
+  onChange: (u: string) => void;
+  optional?: boolean;
+}) {
+  const known = links.find((l) => l.url === value);
+  const [custom, setCustom] = useState(!!value && !known);
+  return (
+    <div className="link-picker">
+      <select
+        aria-label={label}
+        value={custom ? "__custom" : known ? known.url : ""}
+        onChange={(e) => {
+          if (e.target.value === "__custom") return setCustom(true);
+          setCustom(false);
+          onChange(e.target.value);
+        }}
+      >
+        {(optional || !value) && (
+          <option value="">{optional ? "No link" : "Choose a page…"}</option>
+        )}
+        {links.map((l) => (
+          <option key={l.key} value={l.url}>
+            {l.label}
+          </option>
+        ))}
+        <option value="__custom">Other address…</option>
+      </select>
+      {custom && (
+        <input
+          value={value}
+          aria-label={`${label} (address)`}
+          placeholder="https://"
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+      {known && (
+        <small className="muted link-key">
+          {known.key} · {known.url.replace(/^https:\/\/(www\.)?/, "")}
+        </small>
+      )}
+    </div>
+  );
+}
+
 export function EmailBuilder({
   source,
   report,
@@ -1082,10 +1329,31 @@ export function EmailBuilder({
   notify: (m: string) => void;
 }) {
   const client = useClientBrand();
-  const logoData = useLogoData(client.logos?.primary);
-  const clientStarter = useMemo(() => clientEmailStarter(client), [client]);
+  const themes = useMemo(() => emailThemes(client), [client]);
+  const links = useMemo(() => clientLinks(client), [client]);
+  const ownStarters = useMemo(() => clientStarters(client), [client]);
+  const firstOwn = Object.keys(ownStarters)[0];
+  const [themeId, setThemeId] = useState(themes[0]?.id);
+  const kit = useEmailKit(themeId);
+  // General starters link to the client's own pages (contact, news, home), never a placeholder.
+  const pageFor = (kind: "home" | "contact" | "news") => {
+    const t = kit.theme;
+    const prefix = t?.homeKey.split("_")[0] || "";
+    const pick = (re: RegExp) =>
+      links.find((l) => l.key.startsWith(prefix) && re.test(l.key))?.url;
+    const home =
+      links.find((l) => l.key === t?.homeKey)?.url || client.website || "";
+    if (kind === "contact")
+      return (
+        pick(/CONTACT/) || links.find((l) => /CONTACT/.test(l.key))?.url || home
+      );
+    if (kind === "news") return pick(/NEWS/) || home;
+    return home;
+  };
   const [brand, setBrand] = useState(
-      client.displayName || source.name.replace(/\s*[—-].*$/, ""),
+      themes[0]?.sender ||
+        client.displayName ||
+        source.name.replace(/\s*[—-].*$/, ""),
     ),
     [subject, setSubject] = useState(""),
     [preheader, setPreheader] = useState(""),
@@ -1120,7 +1388,14 @@ export function EmailBuilder({
         email: {
           subject,
           preheader,
-          blocks: blocks.map(({ type, text, url }) => ({ type, text, url })),
+          blocks: blocks.map(({ type, text, url, text2, url2 }) => ({
+            type,
+            text,
+            url,
+            ...(type === "columns"
+              ? { text2: text2 || "", url2: url2 || "" }
+              : {}),
+          })),
         },
       });
       if (!r.ok) setRefineNote(r.reason);
@@ -1154,22 +1429,17 @@ export function EmailBuilder({
     );
   };
   const start = (k: string) => {
-    const s = k === "client" && clientStarter ? clientStarter : STARTERS[k]!;
-    setSubject(s.subject);
-    setPreheader(s.preheader);
-    setBlocks(s.blocks.map((b) => ({ ...b, id: newId() })));
+    const own = ownStarters[k];
+    const st = own || genericStarters(pageFor)[k]!;
+    if (own?.theme && themes.some((t) => t.id === own.theme)) {
+      setThemeId(own.theme);
+      setBrand(themes.find((t) => t.id === own.theme)!.sender);
+    }
+    setSubject(st.subject);
+    setPreheader(st.preheader);
+    setBlocks(st.blocks.map((b) => ({ ...b, id: newId() })));
   };
-  useEffect(() => start(clientStarter ? "client" : "webinar"), []);
-  const kit: EmailKit = useMemo(
-    () => ({
-      logo: logoData,
-      color: client.color,
-      accent: client.accent,
-      website: client.website,
-      legal: sectorLegal(client),
-    }),
-    [logoData, client],
-  );
+  useEffect(() => start(firstOwn || "webinar"), []);
   const html = useMemo(
     () => emailHtml(blocks, brand, kit),
     [blocks, brand, kit],
@@ -1227,7 +1497,7 @@ export function EmailBuilder({
             id: newId(),
             type: "button",
             text: c.cta,
-            url: "https://example.com",
+            url: pageFor("home"),
           });
         if (next.length) setBlocks(next);
         notify(
@@ -1267,22 +1537,42 @@ export function EmailBuilder({
         title="Email Builder"
         subtitle="Write an email and see it as subscribers will. Saved emails are drafts in this platform for review; nothing is sent or published to Eloqua."
         extra={
-          <Field label="Start from">
-            <select
-              defaultValue={clientStarter ? "client" : "webinar"}
-              onChange={(e) => start(e.target.value)}
-            >
-              {clientStarter && (
-                <option value="client">
-                  {client.displayName || "Client"} email
-                </option>
-              )}
-              <option value="blank">Blank</option>
-              <option value="webinar">Webinar invitation</option>
-              <option value="newsletter">Newsletter</option>
-              <option value="product">Product update</option>
-            </select>
-          </Field>
+          <div className="builder-pickers">
+            <Field label="Start from">
+              <select
+                defaultValue={firstOwn || "webinar"}
+                onChange={(e) => start(e.target.value)}
+              >
+                {Object.entries(ownStarters).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+                <option value="blank">Blank</option>
+                <option value="webinar">Webinar invitation</option>
+                <option value="newsletter">Newsletter</option>
+                <option value="product">Product update</option>
+              </select>
+            </Field>
+            {themes.length > 1 && (
+              <Field label="Brand kit">
+                <select
+                  value={themeId}
+                  onChange={(e) => {
+                    setThemeId(e.target.value);
+                    const t = themes.find((x) => x.id === e.target.value);
+                    if (t) setBrand(t.sender);
+                  }}
+                >
+                  {themes.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
         }
       >
         <div className="builder-grid">
@@ -1307,6 +1597,12 @@ export function EmailBuilder({
                   "Make the tone friendlier",
                   "Make the call to action stronger",
                   "Tighten the copy and remove repetition",
+                  "Turn the main points into a bullet list",
+                  client.template === "endeavour-group"
+                    ? "Add a 2-column module linking wine and beer"
+                    : client.template === "amil-dental"
+                      ? "Add a 2-column module linking member benefits and payment options"
+                      : "Add a 2-column module with two relevant pages",
                   ...(client.sector === "liquor_retail"
                     ? [
                         "Add a responsible-drinking reminder and keep it for adults 18+",
@@ -1371,7 +1667,8 @@ export function EmailBuilder({
                     )}
                   </ul>
                   <small className="muted">
-                    {proposal.model} · links kept as they were · no new numbers
+                    {proposal.model} · links only from the client's own pages ·
+                    no new numbers
                     {proposal.rules ? " · client marketing rules applied" : ""}
                   </small>
                   <div className="button-row">
@@ -1404,7 +1701,7 @@ export function EmailBuilder({
             {blocks.map((b, i) => (
               <div className="block-row" key={b.id}>
                 <div className="block-head">
-                  <b>{b.type[0]!.toUpperCase() + b.type.slice(1)}</b>
+                  <b>{BLOCK_LABEL[b.type]}</b>
                   <span>
                     <button
                       className="icon-button"
@@ -1431,11 +1728,40 @@ export function EmailBuilder({
                     </button>
                   </span>
                 </div>
-                {b.type === "text" ? (
+                {b.type === "columns" ? (
+                  <div className="columns-edit">
+                    {(
+                      [
+                        ["text", "url", "Left column"],
+                        ["text2", "url2", "Right column"],
+                      ] as const
+                    ).map(([tk, uk, label]) => (
+                      <div key={tk}>
+                        <textarea
+                          rows={3}
+                          value={b[tk] || ""}
+                          aria-label={label}
+                          placeholder={`${label}: title on the first line, then the copy`}
+                          onChange={(e) => set(b.id, { [tk]: e.target.value })}
+                        />
+                        <LinkPicker
+                          label={`${label} link`}
+                          value={b[uk] || ""}
+                          links={links}
+                          optional
+                          onChange={(u) => set(b.id, { [uk]: u })}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : b.type === "text" || b.type === "bullets" ? (
                   <textarea
-                    rows={3}
+                    rows={b.type === "bullets" ? 4 : 3}
                     value={b.text}
-                    aria-label="Text"
+                    aria-label={b.type === "bullets" ? "Bullet points" : "Text"}
+                    placeholder={
+                      b.type === "bullets" ? "One point per line" : ""
+                    }
                     onChange={(e) => set(b.id, { text: e.target.value })}
                   />
                 ) : b.type !== "divider" ? (
@@ -1454,12 +1780,18 @@ export function EmailBuilder({
                     onChange={(e) => set(b.id, { text: e.target.value })}
                   />
                 ) : null}
-                {(b.type === "button" || b.type === "image") && (
+                {b.type === "button" && (
+                  <LinkPicker
+                    label="Link address"
+                    value={b.url}
+                    links={links}
+                    onChange={(u) => set(b.id, { url: u })}
+                  />
+                )}
+                {b.type === "image" && (
                   <input
                     value={b.url}
-                    aria-label={
-                      b.type === "image" ? "Image address" : "Link address"
-                    }
+                    aria-label="Image address"
                     placeholder="https://"
                     onChange={(e) => set(b.id, { url: e.target.value })}
                   />
@@ -1467,21 +1799,35 @@ export function EmailBuilder({
               </div>
             ))}
             <div className="button-row">
-              {(["heading", "text", "button", "image", "divider"] as const).map(
-                (t) => (
-                  <Button
-                    key={t}
-                    onClick={() =>
-                      setBlocks((bs) => [
-                        ...bs,
-                        { id: newId(), type: t, text: "", url: "" },
-                      ])
-                    }
-                  >
-                    <Plus size={14} /> {t[0]!.toUpperCase() + t.slice(1)}
-                  </Button>
-                ),
-              )}
+              {(
+                [
+                  "heading",
+                  "text",
+                  "bullets",
+                  "columns",
+                  "button",
+                  "image",
+                  "divider",
+                ] as const
+              ).map((t) => (
+                <Button
+                  key={t}
+                  onClick={() =>
+                    setBlocks((bs) => [
+                      ...bs,
+                      {
+                        id: newId(),
+                        type: t,
+                        text: "",
+                        url: t === "button" ? pageFor("home") : "",
+                        ...(t === "columns" ? { text2: "", url2: "" } : {}),
+                      },
+                    ])
+                  }
+                >
+                  <Plus size={14} /> {BLOCK_LABEL[t]}
+                </Button>
+              ))}
             </div>
             <h3 className="builder-h">Checks</h3>
             <ul className="checks">

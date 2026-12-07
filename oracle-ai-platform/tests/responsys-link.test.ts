@@ -123,17 +123,22 @@ afterAll(() => db.close());
 
 describe("Responsys opens without its own setup screens", () => {
   const rs = fakeResponsys();
-  it("creates the company workspace and business account for the first administrator", async () => {
+  const SVC = "platform-service@platform.invalid";
+  const svc = { call: rs.as(SVC), email: SVC };
+  const service = async () => svc;
+  it("sets up the company workspace, its members and business account with the platform's service identity", async () => {
     const r = await prepareResponsys(
       db,
       cfg,
       { userId: "x", email: "lead@example.test", workspaceId: company },
       "rci_session=a",
       rs.as("lead@example.test"),
+      service,
     );
     expect(rs.state.workspaces.map((w) => w.name)).toEqual(["Endeavour Group"]);
-    // Members with Responsys access are added with matching roles; others are not.
+    // The service owns the workspace; members with Responsys access get matching roles.
     expect([...rs.state.workspaces[0].members]).toEqual([
+      [SVC, "owner"],
       ["lead@example.test", "owner"],
       ["analyst@example.test", "analyst"],
     ]);
@@ -148,33 +153,37 @@ describe("Responsys opens without its own setup screens", () => {
       workspace: rs.state.workspaces[0].id,
       account: acct.id,
     });
-    expect(r.added).toEqual(["analyst@example.test"]);
+    expect(r.added.sort()).toEqual([
+      "analyst@example.test",
+      "lead@example.test",
+    ]);
+    // The person's own session was switched to the company workspace.
+    expect(rs.state.calls).toContain(
+      "lead@example.test POST /session/workspace",
+    );
   });
-  it("reuses the same workspace and account for the next person and the next sign-in", async () => {
+  it("lets a colleague straight in without anyone opening Responsys first, reusing everything", async () => {
     const r = await prepareResponsys(
       db,
       cfg,
       { userId: "y", email: "analyst@example.test", workspaceId: company },
       "rci_session=b",
       rs.as("analyst@example.test"),
-    );
-    const again = await prepareResponsys(
-      db,
-      cfg,
-      { userId: "x", email: "lead@example.test", workspaceId: company },
-      "rci_session=c",
-      rs.as("lead@example.test"),
+      service,
     );
     expect(rs.state.workspaces).toHaveLength(1);
     expect(rs.state.accounts.get(rs.state.workspaces[0].id)).toHaveLength(1);
-    expect(r.account).toBe(again.account);
+    expect(r.note).toBeUndefined();
+    expect(rs.state.calls).toContain(
+      "analyst@example.test POST /session/workspace",
+    );
     expect(
       rs.state.calls.filter(
         (c) => c.startsWith("analyst") && c.includes("POST /workspaces"),
       ),
     ).toEqual([]);
   });
-  it("never creates a second workspace for someone not yet added", async () => {
+  it("without a service sign-in, never creates a second workspace for someone not yet added", async () => {
     const other = fakeResponsys();
     const r = await prepareResponsys(
       db,
@@ -182,9 +191,12 @@ describe("Responsys opens without its own setup screens", () => {
       { userId: "z", email: "new@example.test", workspaceId: company },
       "rci_session=d",
       other.as("new@example.test"),
+      async () => {
+        throw Error("not available");
+      },
     );
     expect(other.state.workspaces).toHaveLength(0);
-    expect(r.note).toMatch(/administrator/);
+    expect(r.note).toMatch(/Not yet a member/);
   });
   it("lands on the account Summary, and only on Responsys's own pages", () => {
     const link = { account: "acc-1", added: [] };

@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { useClientBrand } from "./Brand";
 import { api } from "./api";
 import { Button, Panel, Field, ErrorBox, Empty, date } from "./ui";
 import {
@@ -51,13 +52,17 @@ const can = (s: Session, p: "connectors" | "approvals") =>
   !!s.workspace?.permissions?.includes(p);
 
 export function NewSource({ app, onDone }: { app: AppId; onDone: () => void }) {
-  // A ready name, so one click creates the source (it can be changed).
+  // A ready name, so one click creates the source (it can be changed). Timezone and currency
+  // follow the client company (e.g. Sydney and AUD for Endeavour Group).
+  const client = useClientBrand();
   const [name, setName] = useState(`${product(app).short} — Production`),
     [environment, setEnvironment] = useState("production"),
     [timezone, setTimezone] = useState(
-      Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      client.timezone ||
+        Intl.DateTimeFormat().resolvedOptions().timeZone ||
+        "UTC",
     ),
-    [currency, setCurrency] = useState("USD"),
+    [currency, setCurrency] = useState(client.currency || "USD"),
     [visibility, setVisibility] = useState("workspace"),
     [members, setMembers] = useState<any[]>([]),
     [grants, setGrants] = useState<string[]>([]),

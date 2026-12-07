@@ -6,7 +6,6 @@ export const homeHeading = (page: Page) =>
 
 export async function signIn(page: Page, email: string, path = "/") {
   await page.goto(path);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Work email").fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
 }

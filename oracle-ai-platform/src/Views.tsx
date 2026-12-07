@@ -13,6 +13,8 @@ import {
   ThumbsUp,
   Wrench,
 } from "lucide-react";
+import { useClientBrand } from "./Brand";
+import { CLIENT_QUESTIONS } from "../shared/clients";
 import { api } from "./api";
 import { ChartView } from "./Charts";
 import {
@@ -1604,17 +1606,23 @@ export function Chat({
     () => new Map(report.metrics.map((m) => [m.id, m])),
     [report.id],
   );
+  const client = useClientBrand();
   return (
     <Panel
       title={product(report.app).ask}
       subtitle={`Scope: ${report.name} · snapshot ${report.id.slice(0, 8)} · data as of ${date(report.asOf)}. Answers cite this source's evidence and approved playbooks only.`}
     >
       <div className="question-chips">
-        {QUESTIONS[report.app].map((q) => (
-          <Button key={q} onClick={() => setQuestion(q)}>
-            {q}
-          </Button>
-        ))}
+        {[
+          ...(CLIENT_QUESTIONS[client.template || ""]?.[report.app] || []),
+          ...QUESTIONS[report.app],
+        ]
+          .slice(0, 9)
+          .map((q) => (
+            <Button key={q} onClick={() => setQuestion(q)}>
+              {q}
+            </Button>
+          ))}
       </div>
       <div className="chat-messages" aria-live="polite">
         {!messages.length && (

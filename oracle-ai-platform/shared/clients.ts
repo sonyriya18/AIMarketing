@@ -225,3 +225,44 @@ export const SECTOR_LABEL = {
   dental_health: "Dental health plans",
   general: "General business",
 } as const;
+
+/** Ask AI starting questions in each client's own terms (shown before the general ones). */
+export const CLIENT_QUESTIONS: Record<
+  string,
+  Partial<Record<ProductId, string[]>>
+> = {
+  "endeavour-group": {
+    eloqua: [
+      "Which Dan Murphy's campaigns need review this week, and why?",
+      "Where did the My Dan's welcome nurture lose engagement?",
+      "Which partner briefing events had low attendance, and what should we do next time?",
+    ],
+    unity: [
+      "Why is the SMS weekend range audience not ready for Dan Murphy's SMS?",
+      "How much do the My Dan's newsletter and lapsed member audiences overlap?",
+      "Which consent gaps block Dan Murphy's email and SMS activation?",
+    ],
+    infinity: [
+      "Where do Dan Murphy's shoppers drop off between the product page and the order?",
+      "Which wine and spirits pages keep visitors longest, and which lose them on arrival?",
+      "How do email visitors compare with search visitors on the way to checkout?",
+    ],
+  },
+  "amil-dental": {
+    eloqua: [
+      "Which dental plan campaigns need review this week, and why?",
+      "Where did the new member welcome nurture lose engagement?",
+      "Which lead sources turn into contracted plans, and where do MQLs stall?",
+    ],
+    unity: [
+      "Why is the SMS plan reminder audience not ready for Amil Dental SMS?",
+      "Which consent (LGPD) gaps block email and SMS activation?",
+      "How much do the member and lapsed prospect audiences overlap?",
+    ],
+    infinity: [
+      "Where do visitors drop off between a plan page and online contracting?",
+      "Which plan pages keep visitors longest, and which lose them on arrival?",
+      "How does mobile compare with desktop on the way to contracting a plan?",
+    ],
+  },
+};

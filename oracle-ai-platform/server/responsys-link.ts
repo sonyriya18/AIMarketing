@@ -1,17 +1,19 @@
 // Opens Responsys like the other three applications: no separate sign-in and no first-run setup
 // screens. When a person signs in to Responsys through the platform (single sign-on), the platform
-// prepares their Responsys session through Responsys's own public API, acting as that person
-// (their session cookie and CSRF token), exactly as if they had clicked the same buttons:
+// prepares Responsys through its own public API with the company's service identity (signed in by
+// the platform, owner of the company's workspace) and the person's own session:
 //   1. the company's Responsys workspace (created once, named after the company, then reused);
-//   2. the company's members with Responsys access, added to that workspace with matching roles;
+//   2. every company member with Responsys access, added with the matching role, so nobody has
+//      to open Responsys first for colleagues to get in;
 //   3. the company's business account in Responsys (created once from the company's branding);
-//   4. the browser lands straight on that account's Summary.
+//   4. the person's session opens that workspace and the browser lands on the account's Summary.
 // No Responsys code or data is changed outside its API. Every step is best-effort: if one fails,
 // Responsys simply shows its own screen for that step.
 import http from "node:http";
 import type { Database } from "./db";
 import type { Config } from "./config";
 import { hash } from "./security";
+import { issueServiceCode } from "./sso";
 import type { Brand } from "../shared/clients";
 
 type Call = (
@@ -34,7 +36,8 @@ export async function peekSsoCode(db: Database, code: string) {
     [hash(code)],
   );
   const v = rows[0]?.value;
-  return v && typeof v === "object"
+  // The platform's own service sign-in never goes through the browser gateway.
+  return v && typeof v === "object" && !v.service
     ? {
         userId: String(v.userId),
         email: String(v.email),
@@ -110,13 +113,91 @@ export interface LinkResult {
   note?: string;
 }
 
-/** Prepares the signed-in person's Responsys session for their platform company. */
+/** A raw GET to Responsys's internal port; returns status, Location and the cookies it set. */
+function rawGet(cfg: Config, path: string, cookie = "") {
+  return new Promise<{ status: number; location?: string; cookie: string }>(
+    (resolve, reject) => {
+      const req = http.request(
+        {
+          host: "127.0.0.1",
+          port: cfg.responsysInternalPort,
+          method: "GET",
+          path,
+          headers: {
+            host: cfg.responsysHost,
+            accept: "text/html",
+            ...(cookie ? { cookie } : {}),
+          },
+          timeout: 15000,
+        },
+        (res) => {
+          res.resume();
+          resolve({
+            status: res.statusCode || 0,
+            location: res.headers.location,
+            cookie: cookieHeader(res.headers["set-cookie"]),
+          });
+        },
+      );
+      req.on("timeout", () =>
+        req.destroy(new Error("Responsys did not answer in time")),
+      );
+      req.on("error", reject);
+      req.end();
+    },
+  );
+}
+
+export interface ServiceSession {
+  call: Call;
+  email: string;
+}
+const serviceCache = new Map<string, { at: number; session: ServiceSession }>();
+/**
+ * Signs the platform's service identity for this company in to Responsys (server to server, never
+ * through a browser) and returns a caller acting as it. Cached for half an hour per company.
+ */
+export async function serviceSession(
+  db: Database,
+  cfg: Config,
+  workspaceId: string,
+): Promise<ServiceSession> {
+  const hit = serviceCache.get(workspaceId);
+  if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.session;
+  const start = await rawGet(cfg, "/api/v1/auth/oidc/login?returnTo=%2F");
+  if (start.status < 300 || start.status >= 400 || !start.location)
+    throw Error("Responsys did not start a sign-in");
+  const { callback, email } = await issueServiceCode(
+    db,
+    cfg,
+    workspaceId,
+    start.location,
+  );
+  const done = await rawGet(cfg, callback, start.cookie);
+  const cookie = [start.cookie, done.cookie].filter(Boolean).join("; ");
+  if (!/rci_session=/.test(done.cookie))
+    throw Error("Responsys did not accept the service sign-in");
+  const session = { call: caller(cfg, cookie), email };
+  serviceCache.set(workspaceId, { at: Date.now(), session });
+  return session;
+}
+
+type Member = { email: string; role: string };
+
+/**
+ * Prepares the company's Responsys workspace with the platform's service identity (its owner),
+ * adds every member with Responsys access, makes sure the business account exists, and switches
+ * the signed-in person's session to that workspace. Without a service session (for example an
+ * older Responsys), it falls back to doing the same as the person when they own the workspace.
+ */
 export async function prepareResponsys(
   db: Database,
   cfg: Config,
   who: { userId: string; email: string; workspaceId: string },
   cookie: string,
   call: Call = caller(cfg, cookie),
+  service: () => Promise<ServiceSession> = () =>
+    serviceSession(db, cfg, who.workspaceId),
 ): Promise<LinkResult> {
   const result: LinkResult = { added: [] };
   const { rows } = await db.query(
@@ -126,28 +207,64 @@ export async function prepareResponsys(
   const company = rows[0];
   if (!company) return result;
   const brand: Brand = company.brand || {};
-  let s = (await call("GET", "/session")).data;
-  if (!s?.user) return { ...result, note: "Responsys session not found" };
-  const memberships: { workspaceId: string; name: string; role: string }[] =
-    s.memberships || [];
+  const members: Member[] = (
+    await db.query(
+      `SELECT u.email,m.role FROM memberships m JOIN users u ON u.id=m.user_id
+        WHERE m.workspace_id=$1 AND (m.role='owner' OR m.apps ? 'responsys')`,
+      [who.workspaceId],
+    )
+  ).rows;
+  if (!members.some((m) => m.email === who.email))
+    members.push({ email: who.email, role: "viewer" });
 
-  // 1. The company's Responsys workspace: the linked one, else one of the person's own that has
-  //    the company's name (set up by hand earlier), else a new one.
+  let svc: ServiceSession | null = null;
+  try {
+    svc = await service();
+  } catch (e) {
+    result.note = `service sign-in unavailable (${(e as Error).message}); using the person's own session`;
+  }
+  const manager = svc?.call || call;
+  let ms = (await manager("GET", "/session")).data;
+  if (!ms?.user) return { ...result, note: "Responsys session not found" };
+  const mine: { workspaceId: string; name: string; role: string }[] =
+    ms.memberships || [];
+
+  // 1. The company's workspace: the linked one, else one with the company's name the manager
+  //    owns (set up earlier), else a new one.
   let wsId: string | undefined =
-    memberships.find((m) => m.workspaceId === company.rsWorkspace)
-      ?.workspaceId ||
-    (!company.rsWorkspace
-      ? memberships.find((m) => m.name === company.name && m.role === "owner")
-          ?.workspaceId
-      : undefined);
-  if (!wsId && company.rsWorkspace)
+    mine.find((m) => m.workspaceId === company.rsWorkspace)?.workspaceId ||
+    mine.find((m) => m.name === company.name && m.role === "owner")
+      ?.workspaceId;
+  if (!wsId && company.rsWorkspace && svc) {
+    // Created earlier by a person: if this person owns it, they hand ownership to the service.
+    const own = (await call("GET", "/session")).data;
+    const theirs = (own?.memberships || []).find(
+      (m: any) => m.workspaceId === company.rsWorkspace && m.role === "owner",
+    );
+    if (theirs) {
+      await call("POST", "/session/workspace", {
+        workspaceId: company.rsWorkspace,
+      });
+      await call("GET", "/session");
+      const r = await call("POST", "/workspace/members", {
+        email: svc.email,
+        role: "owner",
+        grants: [],
+      });
+      if (r.status < 300) {
+        ms = (await manager("GET", "/session")).data;
+        wsId = company.rsWorkspace;
+      }
+    }
+  }
+  if (!wsId && company.rsWorkspace && !svc)
     return {
       ...result,
-      note: "Not yet a member of the company's Responsys workspace; a company administrator adds members by opening Responsys once.",
+      note: "Not yet a member of the company's Responsys workspace",
     };
   if (!wsId) {
-    const created = await call("POST", "/workspaces", {
-      name: company.name.slice(0, 120),
+    const created = await manager("POST", "/workspaces", {
+      name: String(company.name).slice(0, 120),
     });
     if (created.status !== 201 || !created.data?.id)
       return { ...result, note: "Responsys did not create the workspace" };
@@ -158,31 +275,29 @@ export async function prepareResponsys(
       "UPDATE workspaces SET responsys_workspace_id=$2 WHERE id=$1",
       [who.workspaceId, wsId],
     );
-  if (s.workspace?.id !== wsId) {
-    await call("POST", "/session/workspace", { workspaceId: wsId });
-    s = (await call("GET", "/session")).data;
-  }
+  await manager("POST", "/session/workspace", { workspaceId: wsId });
+  ms = (await manager("GET", "/session")).data;
   result.workspace = wsId;
-  const owner = s?.workspace?.role === "owner";
+  const canManage = ms?.workspace?.role === "owner";
 
-  // 2. Members: everyone in the company whose access includes Responsys (owners only can add).
-  if (owner) {
-    const members = await db.query(
-      `SELECT u.email,m.role FROM memberships m JOIN users u ON u.id=m.user_id
-        WHERE m.workspace_id=$1 AND m.apps ? 'responsys' AND u.email<>$2`,
-      [who.workspaceId, who.email],
-    );
-    const current = await call("GET", "/workspace/members");
+  // 2. Members: everyone in the company whose access includes Responsys.
+  if (canManage) {
+    const current = await manager("GET", "/workspace/members");
     const have = new Map<string, string>(
       (Array.isArray(current.data) ? current.data : []).map((x: any) => [
         String(x.email).toLowerCase(),
         String(x.role),
       ]),
     );
-    for (const m of members.rows) {
+    for (const m of members) {
       const role = RESPONSYS_ROLE[m.role] || "viewer";
-      if (have.get(m.email) === role || have.get(m.email) === "owner") continue;
-      const r = await call("POST", "/workspace/members", {
+      if (
+        have.get(m.email) === role ||
+        have.get(m.email) === "owner" ||
+        m.email === svc?.email
+      )
+        continue;
+      const r = await manager("POST", "/workspace/members", {
         email: m.email,
         role,
         grants: [],
@@ -191,8 +306,8 @@ export async function prepareResponsys(
     }
   }
 
-  // 3. The company's business account (Responsys's own account list, reused when it exists).
-  const accounts = await call("GET", "/accounts");
+  // 3. The company's business account.
+  const accounts = await manager("GET", "/accounts");
   const list: { id: string; name: string }[] = Array.isArray(accounts.data)
     ? accounts.data
     : [];
@@ -204,8 +319,8 @@ export async function prepareResponsys(
   let account =
     list.find((a) => a.id === company.rsAccount) ||
     list.find((a) => a.name.toLowerCase() === wanted.toLowerCase());
-  if (!account && owner) {
-    const created = await call("POST", "/accounts", {
+  if (!account && canManage) {
+    const created = await manager("POST", "/accounts", {
       name: wanted.slice(0, 120),
       timezone: brand.timezone || "UTC",
       currency: brand.currency || "USD",
@@ -225,6 +340,17 @@ export async function prepareResponsys(
         "UPDATE workspaces SET responsys_account_id=$2 WHERE id=$1",
         [who.workspaceId, account.id],
       );
+  }
+
+  // 4. The person's own session opens that workspace.
+  if (svc) {
+    const own = (await call("GET", "/session")).data;
+    if ((own?.memberships || []).some((m: any) => m.workspaceId === wsId)) {
+      if (own?.workspace?.id !== wsId)
+        await call("POST", "/session/workspace", { workspaceId: wsId });
+    } else
+      result.note =
+        "This person could not be added to the company's Responsys workspace";
   }
   return result;
 }

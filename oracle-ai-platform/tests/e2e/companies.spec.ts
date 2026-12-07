@@ -66,24 +66,19 @@ test("a client template brings the logo, rules and documentation links", async (
   await signIn(page, "consultant@example.test");
   // Amil Dental is offered on the account picker as a ready client template.
   await chooseAccount(page, "Amil Dental (set up)");
+  // The top bar shows only the Oracle mark; the client's logo sits next to the greeting.
   const header = page.getByRole("button", { name: "Company home" });
-  await expect(
-    header.getByRole("img", { name: "Amil Dental logo" }),
-  ).toHaveAttribute("src", "/brand/amil-dental-white.png");
   await expect(header.getByRole("img")).toHaveCount(1);
-  const hero = page.getByRole("region", { name: "Client" });
+  await expect(header.getByRole("img", { name: "Oracle" })).toBeVisible();
   await expect(
-    hero.getByRole("link", { name: /amildental\.com\.br/ }),
-  ).toHaveAttribute("href", "https://www.amildental.com.br/");
-  await expect(hero).toContainText("Dental health plans");
-  await expect(hero).toContainText("America/Sao_Paulo");
-  await expect(
-    page.getByRole("region", { name: "Client profile" }),
-  ).toHaveCount(0);
-  // Quick actions lead straight into each application's builder.
+    page.locator(".home-hero-client").getByRole("img", {
+      name: "Amil Dental logo",
+    }),
+  ).toHaveAttribute("src", "/brand/amil-dental.png");
+  // The home page stays plain: no coloured banner and no quick actions.
   await expect(
     page.getByRole("navigation", { name: "Quick actions" }),
-  ).toContainText("Create an email");
+  ).toHaveCount(0);
   // Inside an application: the official Oracle documentation is one click away.
   await page
     .getByLabel("Select your application")
@@ -93,6 +88,12 @@ test("a client template brings the logo, rules and documentation links", async (
     "href",
     "https://docs.oracle.com/en/cloud/saas/marketing/eloqua-user/",
   );
+  // Each application bar carries the client's logo.
+  await expect(
+    page.locator(".application-nav .client-mark").getByRole("img", {
+      name: "Amil Dental logo",
+    }),
+  ).toBeVisible();
   // Switch account shows the picker again, with the other client still on offer.
   await page.getByRole("button", { name: "Switch account" }).click();
   await expect(

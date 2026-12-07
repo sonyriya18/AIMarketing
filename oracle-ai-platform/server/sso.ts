@@ -115,6 +115,76 @@ async function responsysAllowed(
   return rows.length > 0;
 }
 
+/** The company's subscription includes Responsys (for the platform's own service sign-in). */
+async function responsysEntitled(db: Database, workspaceId: string) {
+  const { rows } = await db.query(
+    `SELECT 1 FROM workspaces w
+       JOIN entitlements e ON e.workspace_id=w.id AND e.app='responsys' AND e.enabled
+            AND (e.starts_at IS NULL OR e.starts_at<=now()) AND (e.ends_at IS NULL OR e.ends_at>now())
+      WHERE w.id=$1 AND w.status='active'`,
+    [workspaceId],
+  );
+  return rows.length > 0;
+}
+
+/** Email of the platform's service identity for one company inside Responsys. */
+export const serviceEmailOf = (workspaceId: string) =>
+  `platform-service-${createHash("sha256").update(workspaceId).digest("hex").slice(0, 12)}@platform.invalid`;
+
+/**
+ * Signs the platform's service identity in to Responsys for a company: Responsys asked for a
+ * sign-in (its authorize URL); the platform answers with a one-time code for the service
+ * identity, after the same checks as a person's sign-in (registered client and address, PKCE).
+ * The service identity owns the company's Responsys workspace so members are added without any
+ * person having to open Responsys first. It can only be used by this server process.
+ */
+export async function issueServiceCode(
+  db: Database,
+  cfg: Config,
+  workspaceId: string,
+  authorizeUrl: string,
+) {
+  const u = new URL(authorizeUrl);
+  const q = Object.fromEntries(u.searchParams);
+  const origin = await responsysFor(db, cfg, workspaceId);
+  const expected = origin ? origin + RESPONSYS_CALLBACK : null;
+  if (
+    !expected ||
+    q.client_id !== SSO_CLIENT_ID ||
+    q.redirect_uri !== expected ||
+    q.response_type !== "code" ||
+    q.code_challenge_method !== "S256" ||
+    !/^[A-Za-z0-9_-]{43,128}$/.test(q.code_challenge || "") ||
+    !q.state ||
+    !q.nonce
+  )
+    throw Error("Responsys sign-in request is not valid for this company");
+  if (!(await responsysEntitled(db, workspaceId)))
+    throw Error("The company does not subscribe to Responsys");
+  const code = randomBytes(32).toString("base64url");
+  const email = serviceEmailOf(workspaceId);
+  await db.query(
+    "INSERT INTO sso_codes(code_hash,value,expires_at) VALUES($1,$2,now()+interval '60 seconds')",
+    [
+      hash(code),
+      JSON.stringify({
+        service: true,
+        userId: "service:" + workspaceId,
+        email,
+        workspaceId,
+        redirectUri: expected,
+        challenge: q.code_challenge,
+        nonce: q.nonce,
+      }),
+    ],
+  );
+  const back = new URL(expected);
+  back.searchParams.set("code", code);
+  back.searchParams.set("state", q.state);
+  back.searchParams.set("iss", issuerOf(cfg));
+  return { callback: back.pathname + back.search, email };
+}
+
 const page = (
   res: express.Response,
   status: number,
@@ -288,7 +358,11 @@ export function registerSso(app: express.Express, db: Database, cfg: Config) {
       )
         return fail(400, "invalid_grant");
       // The subscription is checked again when the token is issued.
-      if (!(await responsysAllowed(db, v.userId, v.workspaceId)))
+      if (
+        !(v.service
+          ? await responsysEntitled(db, v.workspaceId)
+          : await responsysAllowed(db, v.userId, v.workspaceId))
+      )
         return fail(400, "invalid_grant");
       const now = Math.floor(Date.now() / 1000);
       const token = await idToken(db, cfg, {

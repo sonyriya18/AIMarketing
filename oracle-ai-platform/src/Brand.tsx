@@ -284,3 +284,17 @@ export function useLogoData(url?: string) {
   }, [url]);
   return data;
 }
+
+/** The chosen client's logo in an application bar or page (light background). */
+export function ClientMark({ brand, name }: { brand?: Brand; name: string }) {
+  const logo = brand?.logos?.primary;
+  return (
+    <span className="client-mark" title={brand?.displayName || name}>
+      {logo ? (
+        <img src={logo} alt={`${brand?.displayName || name} logo`} />
+      ) : (
+        <b>{brand?.displayName || name}</b>
+      )}
+    </span>
+  );
+}

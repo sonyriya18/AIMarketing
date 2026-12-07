@@ -26,6 +26,9 @@ export async function api<T = any>(
           ? "The platform is not answering properly. If it was just started, wait a moment and try again."
           : `Unexpected server response (${res.status})`,
   }));
+  // Signed out (expired session, signed out elsewhere): go back to the sign-in page.
+  if (res.status === 401 && json.code === "not_authenticated" && path !== "/session")
+    window.dispatchEvent(new Event("oap:signed-out"));
   if (!res.ok) throw Error(json.error || "Request failed");
   return json;
 }

@@ -58,13 +58,13 @@ Before you start:
 
 ## No separate login, no setup screens
 
-When the platform runs Responsys itself, a person who opens Responsys lands straight on their company's account Summary. Right after single sign-on, the platform prepares their Responsys session through Responsys's **own public API, acting as that person** (their session and CSRF token), exactly as if they had clicked the same buttons (`server/responsys-link.ts`):
+When the platform runs Responsys itself, a person who opens Responsys lands straight on their company's account Summary (Endeavour Group → *Endeavour Group - DM*, Amil Dental → *Amil*). Right after single sign-on, the platform prepares their Responsys session through Responsys's **own public API**, exactly as if someone had clicked the same buttons (`server/responsys-link.ts`):
 
-1. **Workspace:** the company's Responsys workspace, created once and named after the company, then reused (its id is stored on the platform company). An existing workspace of the same name that the person owns is reused.
-2. **Members:** when a company administrator (Responsys owner) opens it, every company member whose access includes Responsys is added with the matching role (administrator → owner, analyst → analyst, viewer → viewer). Nobody is removed; people without access cannot sign in anyway.
+1. **Workspace:** the company's Responsys workspace, created once and named after the company, then reused (its id is stored on the platform company). It is owned by the company's **platform service identity** (`platform-service-<id>@platform.invalid`), which the platform signs in to Responsys server-side through the same single sign-on. Because the service owns the workspace, any colleague with Responsys access gets in directly; nobody waits for an administrator to open it first, and no "not a member" message is shown.
+2. **Members:** the service adds every company member whose access includes Responsys with the matching role (administrator → owner, analyst → analyst, viewer → viewer). Nobody is removed; people without access cannot sign in anyway.
 3. **Business account:** the company's account, created once from its branding (`responsysAccount`, timezone, currency, website). For Endeavour Group this is Responsys's own *Endeavour Group - DM* account, so its business context is unchanged.
 4. **Landing:** the browser is sent to `/?account=<id>&tab=briefing`.
-5. **Display:** pages shown inside the platform get one display rule (`EMBED_CSS` in `server/responsys-gateway.ts`) that hides Responsys's own account button at the top right, because the platform already chose the company and account. No Responsys file is changed.
+5. **Display:** pages shown inside the platform get one display rule (`EMBED_CSS` in `server/responsys-gateway.ts`) that hides Responsys's own account button at the top right, because the platform already chose the company and account. A small script added by the gateway (`embedScript`) keeps the sign-in inside the platform page (it retries single sign-on once if the Responsys session has expired) and shows the chosen client's logo in Responsys's own bar in place of the Oracle mark (the platform sends the logo as image data). If the browser blocks the sign-in cookie inside the page, the platform offers **Open Responsys in a new tab**. No Responsys file is changed.
 
 Every step is best-effort and never changes Responsys code or writes to its database directly. If a step cannot be done (for example a member not yet added), Responsys shows its own screen for that step.
 

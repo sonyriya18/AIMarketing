@@ -19,8 +19,14 @@ import {
 import { api } from "./api";
 import { Button, ErrorBox, Field, Panel } from "./ui";
 import type { Report, Source, Flow } from "../shared/catalog";
-import { sectorLegal, useClientBrand, useLogoData } from "./Brand";
-import { EmailPreview, FlowDiagram, emailHtml, type EmailKit } from "./Studio";
+import { useClientBrand } from "./Brand";
+import {
+  EmailPreview,
+  FlowDiagram,
+  emailHtml,
+  useEmailKit,
+  type EmailKit,
+} from "./Studio";
 
 const fmt = (n: number | null | undefined) =>
   n === null || n === undefined ? "n/a" : n.toLocaleString();
@@ -45,19 +51,11 @@ function Kpi({
   );
 }
 
-/** Client look for emails (logo, colours, website, sector legal line). */
+/** Client email kit for programs. Endeavour Group programs speak as the group (its corporate kit). */
 function useKit(): EmailKit {
   const client = useClientBrand();
-  const logo = useLogoData(client.logos?.primary);
-  return useMemo(
-    () => ({
-      logo,
-      color: client.color,
-      accent: client.accent,
-      website: client.website,
-      legal: sectorLegal(client),
-    }),
-    [logo, client],
+  return useEmailKit(
+    client.template === "endeavour-group" ? "endeavour-group" : undefined,
   );
 }
 
@@ -426,7 +424,7 @@ export function NurtureBuilder({
           ...b,
           id: String(i),
         })),
-        client.displayName || source.name,
+        kit.theme?.sender || client.displayName || source.name,
         kit,
       )
     : "";

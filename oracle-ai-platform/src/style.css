@@ -3032,37 +3032,6 @@ button.link.small {
 .account-apps legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
 .account-picker-footer { display: flex; justify-content: center; padding-bottom: 32px; }
 
-/* ---------- Home: client banner, quick actions, app cards ---------- */
-.client-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: center; color: #fff; border-radius: 20px; padding: 28px 30px; margin-bottom: 18px; box-shadow: 0 14px 34px #0f172a26; position: relative; overflow: hidden; }
-.client-hero::after { content: ""; position: absolute; right: -80px; top: -120px; width: 360px; height: 360px; border-radius: 50%; background: #ffffff14; pointer-events: none; }
-.client-hero-main { display: flex; gap: 20px; align-items: center; min-width: 0; position: relative; z-index: 1; }
-.client-hero-logo { height: 58px; width: auto; max-width: 190px; object-fit: contain; flex: none; }
-.client-hero-chip { background: #fff; border-radius: 12px; padding: 8px 12px; flex: none; }
-.client-hero-chip img { height: 42px; width: auto; max-width: 160px; display: block; object-fit: contain; }
-.client-hero .eyebrow { color: #ffffffc0; letter-spacing: 1.5px; }
-.client-hero h1 { color: #fff; margin: 2px 0 4px; font-size: 30px; }
-.client-hero p { color: #ffffffd9; margin: 0 0 10px; }
-.client-hero-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.client-hero-chips span, .client-hero-chips a { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #fff; text-decoration: none; background: #ffffff22; border: 1px solid #ffffff33; border-radius: 999px; padding: 3px 10px; }
-.client-hero-chips a:hover { background: #ffffff38; }
-.client-hero .ask-anything { position: relative; z-index: 1; color: var(--ink); box-shadow: 0 8px 22px #0f172a2e; }
-.quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 0 0 22px; }
-.quick-action { display: flex; gap: 12px; align-items: center; text-align: left; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px; cursor: pointer; font: inherit; color: inherit; transition: transform .12s, box-shadow .12s; }
-.quick-action:hover { transform: translateY(-2px); box-shadow: 0 8px 18px #0f172a14; }
-.quick-action strong { display: block; font-size: 14px; }
-.quick-action small { color: var(--muted); font-size: 12px; }
-.quick-icon, .product-icon { width: 38px; height: 38px; border-radius: 11px; display: inline-grid; place-items: center; color: #fff; flex: none; }
-.product-icon { margin-bottom: 10px; }
-.app-responsys { --app: #c74634; }
-.app-eloqua { --app: #7b3fe4; }
-.app-unity { --app: #0e7c86; }
-.app-infinity { --app: #d9822b; }
-.quick-icon.app-responsys, .product-icon.app-responsys { background: #c74634; }
-.quick-icon.app-eloqua, .product-icon.app-eloqua { background: #7b3fe4; }
-.quick-icon.app-unity, .product-icon.app-unity { background: #0e7c86; }
-.quick-icon.app-infinity, .product-icon.app-infinity { background: #d9822b; }
-.product-card.app-responsys, .product-card.app-eloqua, .product-card.app-unity, .product-card.app-infinity { border-top: 4px solid var(--app); }
-@media (max-width: 900px) { .client-hero { grid-template-columns: 1fr; padding: 22px 18px; } .client-hero h1 { font-size: 24px; } .client-hero-main { flex-direction: column; align-items: flex-start; } }
 @media (max-width: 760px) {
   .topbar .top-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; max-width: 100%; }
   .topbar .top-actions .button { padding: 6px 9px; font-size: 12px; }
@@ -3085,10 +3054,10 @@ button.link.small {
 .adv-step-main strong { display: block; font-size: 13px; }
 .adv-step-main small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .adv-step-icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; background: #64748b; }
-.t-email .adv-step-icon { background: #7b3fe4; }
+.t-email .adv-step-icon { background: var(--accent); }
 .t-wait .adv-step-icon { background: #94a3b8; }
-.t-decision .adv-step-icon { background: #d9822b; }
-.t-entry .adv-step-icon { background: #0e7c86; }
+.t-decision .adv-step-icon { background: #475569; }
+.t-entry .adv-step-icon { background: #334155; }
 .t-exit .adv-step-icon { background: #334155; }
 .adv-days { width: 64px; }
 .adv-step-tools { display: flex; gap: 4px; margin-left: auto; }
@@ -3101,8 +3070,8 @@ button.link.small {
 .adv-bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .adv-bars li { display: grid; grid-template-columns: 90px 1fr 44px; gap: 8px; align-items: center; font-size: 13px; }
 .adv-bar { height: 8px; background: #eef1f5; border-radius: 99px; overflow: hidden; }
-.adv-bar i { display: block; height: 100%; background: #0e7c86; border-radius: 99px; }
-.adv-ai { background: #f6f3ff; border: 1px solid #e4dafc; border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
+.adv-bar i { display: block; height: 100%; background: #475569; border-radius: 99px; }
+.adv-ai { background: #f7f8fa; border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
 .adv-ai h4 { margin-top: 0; }
 .adv-ai ol { margin: 6px 0 0; padding-left: 20px; }
 .adv-funnel-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -3111,18 +3080,37 @@ button.link.small {
 .adv-arrow { transform: rotate(-90deg); color: var(--muted); }
 .adv-funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .adv-funnel li { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr) minmax(160px, 0.8fr); gap: 12px; align-items: center; padding: 8px 10px; border-radius: 10px; }
-.adv-funnel li.weak { background: #fff4ea; }
+.adv-funnel li.weak { background: var(--red-bg); }
 .adv-funnel-label strong { display: block; text-transform: capitalize; }
 .adv-funnel-label small { color: var(--muted); font-size: 12px; }
 .adv-funnel-bars { display: grid; gap: 4px; }
 .adv-funnel-bars span { display: block; min-width: 40px; font-size: 12px; font-weight: 600; color: #fff; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
-.adv-funnel-bars .m { background: #d9822b; }
-.adv-funnel-bars .p { background: #0e7c86; }
+.adv-funnel-bars .m { background: #64748b; }
+.adv-funnel-bars .p { background: var(--accent); }
 .adv-slider { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
 .adv-fixes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .adv-fix { border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; background: #fff; }
-.adv-fix.weak { border-color: #d9822b; background: #fffaf4; }
+.adv-fix.weak { border-color: var(--accent); background: var(--red-bg); }
 .adv-fix h4 { margin: 0 0 6px; text-transform: capitalize; }
 .adv-fix ul { margin: 0; padding-left: 18px; font-size: 13px; }
 .small { font-size: 12px; }
 @media (max-width: 900px) { .adv-split { grid-template-columns: 1fr; } .adv-funnel li { grid-template-columns: 1fr; } }
+
+/* Oracle mark at the top; the chosen client's logo in application bars and on the home page */
+.brand > img.oracle-mark { width: 40px; height: 40px; border-radius: 8px; background: none; object-fit: cover; }
+.client-mark { display: inline-flex; align-items: center; flex: none; padding: 4px 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; min-height: 40px; }
+.client-mark img { height: 30px; width: auto; max-width: 150px; object-fit: contain; display: block; }
+.client-mark b { font-size: 13px; }
+.application-nav .client-mark { align-self: center; margin-right: -8px; }
+.home-hero-client { display: flex; gap: 16px; align-items: center; }
+.home-hero-client .client-mark { min-height: 58px; padding: 8px 14px; }
+.home-hero-client .client-mark img { height: 40px; max-width: 180px; }
+.responsys-blocked .button-row { margin-top: 8px; }
+@media (max-width: 760px) { .home-hero-client { flex-direction: column; align-items: flex-start; } .application-nav .client-mark { display: none; } }
+
+/* Email Builder: pickers, link table, 2-column module */
+.builder-pickers { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.link-picker { display: grid; gap: 6px; margin-top: 6px; }
+.link-picker .link-key { font-size: 11px; overflow-wrap: anywhere; }
+.columns-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 720px) { .columns-edit { grid-template-columns: 1fr; } }

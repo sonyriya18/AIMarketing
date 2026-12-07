@@ -10,15 +10,9 @@ import {
   Clock,
   FileText,
   Microscope,
-  Globe,
-  Mail,
-  Route,
-  Send,
   Settings as SettingsIcon,
   ShieldCheck,
   Sparkles,
-  Upload,
-  Users,
   Wand2,
 } from "lucide-react";
 import { api } from "./api";
@@ -33,21 +27,8 @@ import {
   type Tab,
 } from "../shared/catalog";
 import { SettingsPage } from "./DataAdmin";
-import { SECTOR_LABEL } from "../shared/clients";
+import { ClientMark } from "./Brand";
 
-const APP_ICON: Record<ProductId, React.ElementType> = {
-  responsys: Send,
-  eloqua: Mail,
-  unity: Users,
-  infinity: Route,
-};
-const siteName = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-};
 import { NewCompanyForm } from "./Provider";
 
 export interface Intent {
@@ -80,10 +61,10 @@ export const pendingCompany = {
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
   const params = new URLSearchParams(location.search);
   const [config, setConfig] = useState<any>(),
-    [step, setStep] = useState<1 | 2>(params.get("company") ? 2 : 1),
-    [slug, setSlug] = useState(
-      params.get("company") || store.get("oap.company"),
-    ),
+    // Sign in first; the company is chosen afterwards on "Choose your account". Only a company
+    // sign-in link (?company=) names it in advance.
+    [step, setStep] = useState<1 | 2>(2),
+    [slug, setSlug] = useState(params.get("company") || ""),
     [brand, setBrand] = useState<any>(null),
     [email, setEmail] = useState(""),
     [error, setError] = useState<unknown>(null),
@@ -101,8 +82,9 @@ export function Login({ onDone }: { onDone: () => Promise<void> }) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    store.set("oap.company", slug);
     try {
+      // Only a company sign-in link (?company=) opens that company directly after sign-in.
+      if (slug) store.set("oap.company", slug);
       if (config?.mode === "dev") {
         await api("/auth/dev-login", { email });
         await onDone();
@@ -130,11 +112,11 @@ export function Login({ onDone }: { onDone: () => Promise<void> }) {
           drafts the follow-up and never invents numbers.
         </p>
         <ol className="steps-visual" aria-label="How it works">
-          <li className={step === 1 ? "current" : "done"}>
-            <Building2 size={16} /> Company account
-          </li>
-          <li className={step === 2 ? "current" : ""}>
+          <li className="current">
             <ShieldCheck size={16} /> Verified sign-in
+          </li>
+          <li>
+            <Building2 size={16} /> Choose your account
           </li>
           <li>
             <Sparkles size={16} /> Your applications and AI briefing
@@ -406,51 +388,6 @@ export function Home({
     }
     return q;
   }, [home]);
-  const brand = session.workspace!.brand || {};
-  const has = (id: ProductId) => session.products.includes(id);
-  const quick = [
-    has("eloqua") && {
-      app: "eloqua",
-      label: "Create an email",
-      sub: "Eloqua Email Builder · Refine with AI",
-      icon: Mail,
-      go: () => onChoose("eloqua", { tab: "builder" }),
-    },
-    has("unity") && {
-      app: "unity",
-      label: "Build an audience",
-      sub: "Unity · describe it in your own words",
-      icon: Users,
-      go: () => onChoose("unity", { tab: "builder" }),
-    },
-    has("infinity") && {
-      app: "infinity",
-      label: "Map a journey",
-      sub: "Infinity · journeys and drop-off",
-      icon: Route,
-      go: () => onChoose("infinity", { tab: "builder" }),
-    },
-    has("responsys") && {
-      app: "responsys",
-      label: "Plan a Responsys campaign",
-      sub: "AI Simulator and client-branded emails",
-      icon: Send,
-      go: () => onChoose("responsys"),
-    },
-    analytic.length > 0 && {
-      app: analytic[0],
-      label: "Upload data",
-      sub: `${product(analytic[0]).short} · exports or connection`,
-      icon: Upload,
-      go: () => onChoose(analytic[0], { tab: "data" }),
-    },
-  ].filter(Boolean) as {
-    app: string;
-    label: string;
-    sub: string;
-    icon: React.ElementType;
-    go: () => void;
-  }[];
   const ask = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy("route");
@@ -467,28 +404,12 @@ export function Home({
   };
   return (
     <main className="portal home">
-      <section
-        className="client-hero"
-        style={{
-          background: `linear-gradient(120deg, ${brand.color || "#1f2937"} 0%, ${brand.accent || brand.color || "#374151"} 140%)`,
-        }}
-        aria-label="Client"
-      >
-        <div className="client-hero-main">
-          {brand.logos?.onDark ? (
-            <img
-              className="client-hero-logo"
-              src={brand.logos.onDark}
-              alt={`${brand.displayName || session.workspace!.name} logo`}
-            />
-          ) : brand.logos?.primary ? (
-            <span className="client-hero-chip">
-              <img
-                src={brand.logos.primary}
-                alt={`${brand.displayName || session.workspace!.name} logo`}
-              />
-            </span>
-          ) : null}
+      <section className="home-hero">
+        <div className="home-hero-client">
+          <ClientMark
+            brand={session.workspace!.brand}
+            name={session.workspace!.name}
+          />
           <div>
             <span className="eyebrow">
               {session.workspace!.name.toUpperCase()}
@@ -506,24 +427,6 @@ export function Home({
               · {analytic.length} assessment application(s)
               {session.products.includes("responsys") ? " + Responsys" : ""}
             </p>
-            <div className="client-hero-chips">
-              {brand.sector && brand.sector !== "general" && (
-                <span>{SECTOR_LABEL[brand.sector]}</span>
-              )}
-              {brand.website && (
-                <a href={brand.website} target="_blank" rel="noreferrer">
-                  <Globe size={12} /> {siteName(brand.website)}
-                </a>
-              )}
-              {brand.timezone && <span>{brand.timezone}</span>}
-              {brand.currency && <span>{brand.currency}</span>}
-              {!!brand.guardrails?.length && (
-                <span title={brand.guardrails.join("\n")}>
-                  <ShieldCheck size={12} /> AI follows {brand.guardrails.length}{" "}
-                  client rule(s)
-                </span>
-              )}
-            </div>
           </div>
         </div>
         {analytic.length > 0 && (
@@ -556,21 +459,6 @@ export function Home({
           </form>
         )}
       </section>
-      {quick.length > 0 && (
-        <nav className="quick-actions" aria-label="Quick actions">
-          {quick.map((q) => (
-            <button key={q.label} className="quick-action" onClick={q.go}>
-              <span className={"quick-icon app-" + q.app}>
-                <q.icon size={18} />
-              </span>
-              <span>
-                <strong>{q.label}</strong>
-                <small>{q.sub}</small>
-              </span>
-            </button>
-          ))}
-        </nav>
-      )}
       <ErrorBox error={error} />
       {analytic.length > 0 && (
         <div className="home-grid">
@@ -727,12 +615,9 @@ export function Home({
           return (
             <button
               key={id}
-              className={"product-card app-" + id}
+              className="product-card"
               onClick={() => onChoose(id)}
             >
-              <span className={"product-icon app-" + id}>
-                {React.createElement(APP_ICON[id], { size: 20 })}
-              </span>
               <h2>{p.name}</h2>
               <p>{p.description}</p>
               {id === "responsys" ? (

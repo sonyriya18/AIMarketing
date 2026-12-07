@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { BrandLogos, ClientContext, DocsLink } from "./Brand";
+import { ClientContext, ClientMark, DocsLink } from "./Brand";
 import {
   ArrowRight,
   Bell,
@@ -104,12 +104,9 @@ export default function App() {
         if (w && w.id !== s.workspace?.id) {
           await api("/session/workspace", { id: w.id });
           s = await api<Session | null>("/session");
-        } else if (!w)
-          setError(
-            Error(
-              `You are not a member of the company “${wanted}”. Showing your other workspaces.`,
-            ),
-          );
+        }
+        // A remembered or linked company this person does not belong to: no error, the
+        // account picker simply shows their own accounts.
       }
       if (s?.workspace) {
         const next = takeNext();
@@ -128,6 +125,15 @@ export default function App() {
   }, []);
   useEffect(() => {
     void reload();
+  }, [reload]);
+  useEffect(() => {
+    const out = () => {
+      setError(null);
+      setApp(null);
+      void reload();
+    };
+    window.addEventListener("oap:signed-out", out);
+    return () => window.removeEventListener("oap:signed-out", out);
   }, [reload]);
   const choose = async (id: ProductId | "cross", next: Intent = {}) => {
     setError(null);
@@ -231,15 +237,16 @@ export default function App() {
           }}
           aria-label="Company home"
         >
-          <BrandLogos
-            brand={session.workspace.brand}
-            fallback={session.workspace.logo}
+          <img
+            className="oracle-mark"
+            src="/brand/oracle-mark.png"
+            alt="Oracle"
           />
           <div>
-            <strong>
+            <strong>CX Marketing AI Intelligence &amp; Activation Hub</strong>
+            <small>
               {session.workspace.brand?.displayName || session.workspace.name}
-            </strong>
-            <small>CX Marketing AI Intelligence &amp; Activation Hub</small>
+            </small>
           </div>
         </button>
         <div className="top-actions">
@@ -565,6 +572,10 @@ function Application({
   return (
     <>
       <div className="application-nav">
+        <ClientMark
+          brand={session.workspace?.brand}
+          name={session.workspace?.name || ""}
+        />
         <div className="app-picker">
           <select
             aria-label="Application"

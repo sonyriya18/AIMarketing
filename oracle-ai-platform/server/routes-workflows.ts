@@ -27,9 +27,12 @@ import {
   audienceWithAI,
   refineEmailWithAI,
   evidenceOf,
+  BLOCK_TYPES,
+  ruleModuleEdit,
 } from "./ai";
 import { reportAccess, datasetRecords, buildReport } from "./context";
 import { approvedDocuments } from "./routes-data";
+import { clientLinks } from "../shared/email-kit";
 import { evaluateActions } from "./outcomes";
 
 const string = z.string().trim().min(1).max(160);
@@ -418,9 +421,11 @@ export function registerWorkflows(
           "Email refinement is part of the Eloqua Email Builder",
         );
       const block = z.object({
-        type: z.enum(["heading", "text", "button", "image", "divider"]),
+        type: z.enum(BLOCK_TYPES),
         text: z.string().max(4000),
         url: z.string().max(500),
+        text2: z.string().max(2000).optional(),
+        url2: z.string().max(500).optional(),
       });
       const v = z
         .object({
@@ -433,6 +438,26 @@ export function registerWorkflows(
           }),
         })
         .parse(req.body);
+      const linkTable = clientLinks(
+        (
+          await db.query("SELECT brand FROM workspaces WHERE id=$1", [
+            c.workspaceId,
+          ])
+        ).rows[0]?.brand || {},
+      );
+      // Layout requests (2-column module, bullet list) work without an AI key.
+      const layout =
+        cfg.aiProvider === "none"
+          ? ruleModuleEdit(v.email, v.instruction, linkTable)
+          : null;
+      if (layout)
+        return res.json({
+          ok: true,
+          email: layout.email,
+          changes: layout.changes,
+          model: "Built-in layout rules (no AI key needed)",
+          rules: false,
+        });
       if (cfg.aiProvider === "none")
         throw new HttpError(
           503,
@@ -478,6 +503,7 @@ export function registerWorkflows(
           v.instruction,
           docs,
           evidenceOf(report, docs),
+          linkTable,
         );
       } catch (e) {
         status = "failed";

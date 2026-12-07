@@ -1,0 +1,200 @@
+// Sample data in the client's own business terms. The synthetic examples keep every number (so the
+// analyses and their checks stay the same) but use the client's campaigns, audiences, website
+// pages and currency, like Responsys's business packs. Still labelled synthetic everywhere.
+import type { Brand } from "../shared/clients";
+
+type Rec = Record<string, any>;
+interface Pack {
+  names: Record<string, string>;
+  subjects?: Record<string, string>;
+  html: [string, string][];
+  pages: Record<string, string>;
+  tracking: Record<string, string>;
+  country: (c: string) => string;
+  phone: [string, string][];
+}
+
+const ENDEAVOUR: Pack = {
+  names: {
+    "C-101": "Endeavour partner briefing invitation (synthetic)",
+    "C-102": "Dan Murphy's new range update (synthetic)",
+    "C-103": "My Dan's welcome nurture (synthetic)",
+    "C-104": "Dan Murphy's monthly newsletter (synthetic)",
+    "C-105": "Dan Murphy's spirits range launch (synthetic)",
+    "C-106": "Win back lapsed My Dan's members (synthetic)",
+    "E-201": "Partner briefing invite email (synthetic)",
+    "E-202": "New range update email (synthetic)",
+    "F-301": "Partner briefing registration form (synthetic)",
+    "EV-1": "Endeavour partner briefing (synthetic)",
+    "EV-2": "Supplier roadshow Sydney (synthetic)",
+    "EV-3": "Year-end partner planning briefing (synthetic)",
+    "D-1": "Dan Murphy's email (synthetic)",
+    "D-2": "Dan Murphy's SMS (synthetic)",
+    "SEG-A": "My Dan's newsletter audience (synthetic)",
+    "SEG-B": "Lapsed My Dan's members (synthetic)",
+    "SEG-C": "Age-verified wine buyers, partial export (synthetic)",
+    "SEG-D": "SMS weekend range audience (synthetic)",
+    "R-1": "Dan Murphy's daily sessions by device (synthetic)",
+  },
+  subjects: { "E-201": "Join our partner briefing" },
+  html: [
+    ["Join our live product webinar", "Join our partner briefing"],
+    [
+      "In 45 minutes our team shows how to plan, launch and measure a campaign end to end, with time for your questions.",
+      "In 45 minutes our team shares updates from across Dan Murphy's, BWS and our hotels, with time for your questions.",
+    ],
+    [
+      "http://example.test/register",
+      "http://www.endeavourgroup.com.au/contact",
+    ],
+    ["What is new this month", "New at Dan Murphy's this month"],
+    [
+      "Three improvements that save your team time: faster reports, simpler sharing and a new mobile view.",
+      "Explore the latest wine, beer and spirits on the official website. Please enjoy responsibly; 18+ only.",
+    ],
+    ["https://example.test/news", "https://www.danmurphys.com.au/list/wine"],
+    ["#c74634", "#1c4220"],
+  ],
+  pages: {
+    "/webinar": "/my-dans",
+    "/blog/q4-trends": "/list/wine",
+    "/product": "/list/spirits",
+    "/pricing": "/list/beer",
+    "/": "/dm/home",
+    "/home": "/dm/home",
+    "/products/trail-tent-2p": "/product/shiraz-750ml-sample",
+    "/products/trail-tent-4p": "/product/sparkling-750ml-sample",
+    "/products/alpine-boot": "/product/gin-700ml-sample",
+    "/category/tents": "/list/wine",
+    "/category/boots": "/list/spirits",
+    "/blog/packing-list": "/blog/food-and-wine-pairing-sample",
+    "/sale": "/list/specials-sample",
+    "/size-guide": "/delivery-and-pickup-sample",
+  },
+  tracking: {
+    view_product: "Product page viewed (wine, beer or spirits)",
+    add_to_cart: "Item added to cart",
+    checkout_start: "Checkout started (age-verified)",
+    purchase: "Order confirmed",
+  },
+  country: (c) => (c === "NZ" ? "NZ" : "AU"),
+  phone: [["+155", "+614"]],
+};
+
+const AMIL: Pack = {
+  names: {
+    "C-101": "Dental care Q&A webinar invitation (synthetic)",
+    "C-102": "Member benefits update (synthetic)",
+    "C-103": "New member welcome nurture (synthetic)",
+    "C-104": "Monthly smile newsletter (synthetic)",
+    "C-105": "Family dental plan launch (synthetic)",
+    "C-106": "Win back lapsed prospects (synthetic)",
+    "E-201": "Dental care Q&A invite email (synthetic)",
+    "E-202": "Member benefits email (synthetic)",
+    "F-301": "Q&A registration form (synthetic)",
+    "EV-1": "Dental care Q&A webinar (synthetic)",
+    "EV-2": "Company plans roadshow São Paulo (synthetic)",
+    "EV-3": "Year-end benefits webinar (synthetic)",
+    "D-1": "Amil Dental email (synthetic)",
+    "D-2": "Amil Dental SMS (synthetic)",
+    "SEG-A": "Members with marketing consent (synthetic)",
+    "SEG-B": "Prospects who started but did not contract (synthetic)",
+    "SEG-C": "Company plan prospects, partial export (synthetic)",
+    "SEG-D": "SMS plan reminder audience (synthetic)",
+    "R-1": "Amil Dental daily sessions by device (synthetic)",
+  },
+  subjects: { "E-201": "Join our dental care Q&A" },
+  html: [
+    ["Join our live product webinar", "Join our live dental care Q&A"],
+    [
+      "In 45 minutes our team shows how to plan, launch and measure a campaign end to end, with time for your questions.",
+      "In 45 minutes our team explains how to make the most of your dental plan, with time for your questions.",
+    ],
+    [
+      "http://example.test/register",
+      "http://www.amildental.com.br/faleconosco",
+    ],
+    ["What is new this month", "Your member benefits"],
+    [
+      "Three improvements that save your team time: faster reports, simpler sharing and a new mobile view.",
+      "Book a first appointment in the app (selected cities in RJ and SP) and use your pharmacy discount.",
+    ],
+    [
+      "https://example.test/news",
+      "https://www.amildental.com.br/beneficios-dental",
+    ],
+    ["#c74634", "#461bff"],
+  ],
+  pages: {
+    "/webinar": "/faleconosco",
+    "/blog/q4-trends": "/beneficios-dental",
+    "/product": "/individual-e-familiar/indfamcorretorb2c",
+    "/pricing": "/formasdepagamento",
+    "/home": "/",
+    "/products/trail-tent-2p":
+      "/plano-odontologico/dental-bronze-doc-pf/970682_DENTALAPI",
+    "/products/trail-tent-4p":
+      "/plano-odontologico/dental-prata-clareia-pf/970685_DENTALAPI",
+    "/products/alpine-boot":
+      "/plano-odontologico/dental-ouro-orto-pf/970688_DENTALAPI",
+    "/category/tents": "/individual-e-familiar/indfamcorretorb2c",
+    "/category/boots": "/pequenas-e-m%C3%A9dias-empresas/pmecorretorB2C",
+    "/blog/packing-list": "/beneficios-dental",
+    "/sale": "/formasdepagamento",
+    "/stores": "/faleconosco",
+    "/size-guide": "/clientepfpme",
+  },
+  tracking: {
+    view_product: "Dental plan page viewed",
+    add_to_cart: "Plan chosen for online contracting",
+    checkout_start: "Online contracting started",
+    purchase: "Plan contracted (payment confirmed)",
+  },
+  country: () => "BR",
+  phone: [
+    ["+614", "+55119"],
+    ["+155", "+55219"],
+  ],
+};
+
+const PACKS: Record<string, Pack> = {
+  "endeavour-group": ENDEAVOUR,
+  "amil-dental": AMIL,
+};
+
+/** The synthetic example for an app, in the client's terms (unchanged for other clients). */
+export function clientExample(
+  records: Rec[],
+  brand: Brand,
+  currency: string,
+): Rec[] {
+  const p = PACKS[brand.template || ""];
+  if (!p) return records;
+  const page = (v: unknown) =>
+    typeof v === "string" && p.pages[v] ? p.pages[v] : v;
+  return records.map((r0) => {
+    const r: Rec = { ...r0 };
+    if (r.id && p.names[r.id] && typeof r.name === "string")
+      r.name = p.names[r.id];
+    if (r.type === "asset" && p.subjects?.[r.id] && r.subject)
+      r.subject = p.subjects[r.id];
+    if (typeof r.html === "string")
+      for (const [a, b] of p.html) r.html = r.html.split(a).join(b);
+    if ("page" in r) r.page = page(r.page);
+    if ("firstPageUrl" in r) r.firstPageUrl = page(r.firstPageUrl);
+    if (r.type === "tracking_spec" && p.tracking[r.id])
+      r.description = p.tracking[r.id];
+    if (r.type === "profile") {
+      if (r.country) r.country = p.country(r.country);
+      if (typeof r.phone === "string")
+        for (const [a, b] of p.phone)
+          if (r.phone.startsWith(a)) {
+            r.phone = b + r.phone.slice(a.length);
+            break;
+          }
+    }
+    // Money in the source's reporting currency; the one deliberately foreign row stays foreign.
+    if (r.type === "opportunity" && r.currency === "USD") r.currency = currency;
+    return r;
+  });
+}
