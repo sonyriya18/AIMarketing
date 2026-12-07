@@ -1,1 +1,1 @@
-CX Marketing AI Intelligence & Activation Hub - release 2026-12-07b (client email brand kits and page links, 2-column and bullet modules, client sample data and Ask AI questions, Oracle-only top bar with client logo in each application, Responsys direct entry for every member)
+CX Marketing AI Intelligence & Activation Hub - release 2026-12-07c (Responsys in the same bar and style as the other applications; plain account names on Choose your account; client email brand kits and page links, layout modules, client sample data)

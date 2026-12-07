@@ -433,3 +433,17 @@ describe("Client sample data", () => {
     expect(clientExample(before, {}, "USD")).toEqual(before);
   });
 });
+
+describe("Responsys inside the platform", () => {
+  it("hides only the embedded top bar and hands its tabs to the platform", async () => {
+    const g = await import("../server/responsys-gateway");
+    expect(g.EMBED_CSS).toContain("html.platform-embedded body header.sticky");
+    const js = g.embedScript("http://localhost:3006");
+    expect(js).toContain("classList.add('platform-embedded')");
+    expect(js).toContain("tell('tabs'");
+    // The class is added only inside a frame: opened in its own tab, Responsys keeps its bar.
+    expect(js.indexOf("if(window.top===window)return;")).toBeLessThan(
+      js.indexOf("platform-embedded"),
+    );
+  });
+});

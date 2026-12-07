@@ -2,7 +2,14 @@
 // app is shown in a frame under the platform header; it signs in through the platform (single
 // sign-on), which checks the company's Responsys subscription.
 import React, { useEffect, useRef, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import {
+  ChartNoAxesCombined,
+  FlaskConical,
+  Layers,
+  MessageSquare,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { api } from "./api";
 import { Button, ErrorBox } from "./ui";
 import { ClientMark, DocsLink, useLogoData } from "./Brand";
@@ -42,6 +49,15 @@ const STATE_LABEL: Record<string, string> = {
 export const responsysState = (s: ResponsysStatus | null) =>
   s ? STATE_LABEL[s.state] || s.state : "Checking…";
 
+/** Icons for Responsys's own tabs, matching the other applications. */
+const TAB_ICON: Record<string, React.ElementType> = {
+  Summary: ChartNoAxesCombined,
+  "AI Simulator": FlaskConical,
+  "Analyze Campaign": Search,
+  "Compare Campaigns": Layers,
+  "Ask AI": MessageSquare,
+};
+
 export function ResponsysFrame({
   session,
   onSwitch,
@@ -52,7 +68,12 @@ export function ResponsysFrame({
   const [url, setUrl] = useState(""),
     [n, setN] = useState(0),
     [error, setError] = useState<unknown>(null),
-    [blocked, setBlocked] = useState("");
+    [blocked, setBlocked] = useState(""),
+    // Responsys's own tabs, shown in the platform bar (its dark bar is hidden inside the platform).
+    [tabs, setTabs] = useState<{ tabs: string[]; active: string }>({
+      tabs: [],
+      active: "",
+    });
   const b = session.workspace?.brand;
   // Sent as image data: the platform's own files are not shared with other sites.
   const logoData = useLogoData(b?.logos?.onDark || b?.logos?.primary);
@@ -89,6 +110,13 @@ export function ResponsysFrame({
         // Responsys shows the chosen client's logo in its own bar, in place of its Oracle mark.
         frameWin.current = e.source as Window | null;
         sendBrand();
+        return;
+      }
+      if (st === "tabs") {
+        setTabs({
+          tabs: Array.isArray(e.data.tabs) ? e.data.tabs.map(String) : [],
+          active: String(e.data.active || ""),
+        });
         return;
       }
       if (st === "signed-in") setBlocked("");
@@ -128,12 +156,35 @@ export function ResponsysFrame({
             ))}
           </select>
         </div>
+        <nav aria-label="Main">
+          {tabs.tabs.map((t) => {
+            const Icon = TAB_ICON[t] || ChartNoAxesCombined;
+            return (
+              <button
+                key={t}
+                className={tabs.active === t ? "active" : ""}
+                aria-current={tabs.active === t ? "page" : undefined}
+                onClick={() => {
+                  setTabs((x) => ({ ...x, active: t }));
+                  if (frameWin.current && url)
+                    frameWin.current.postMessage(
+                      { source: "platform", tab: t },
+                      new URL(url).origin,
+                    );
+                }}
+              >
+                <Icon size={16} />
+                {t}
+              </button>
+            );
+          })}
+        </nav>
         <nav
           className="context-actions responsys-tools"
           aria-label="Responsys tools"
         >
           <Button onClick={() => setN((x) => x + 1)}>
-            <RefreshCw size={15} /> Reload Responsys
+            <RefreshCw size={15} /> Reload
           </Button>
           <DocsLink app="responsys" />
         </nav>

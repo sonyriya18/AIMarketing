@@ -361,22 +361,34 @@ export function framable(
  * its account chooser) is hidden. Only presentation changes; no Responsys file is modified.
  */
 export const EMBED_CSS =
-  '[data-testid="account-brand"]{display:none!important}';
+  '[data-testid="account-brand"]{display:none!important}' +
+  // Inside the platform, the platform's own bar carries the logo, the tabs and sign-out, so
+  // Responsys's dark top bar is hidden (it stays when Responsys is opened in its own tab).
+  "html.platform-embedded body header.sticky{display:none!important}";
 /**
  * Runs first in every Responsys page shown inside the platform (no Responsys file changes):
  *  - a link that names the account (?account=) always opens that account, never its chooser;
  *  - if Responsys has no session inside the platform, it starts the platform sign-in once;
  *  - if it still has none (for example the browser blocks its cookie inside the frame), it tells
  *    the platform, which then explains it and offers to open Responsys in its own tab;
- *  - the chosen client's logo (sent by the platform) replaces the Oracle mark in Responsys's bar.
+ *  - the chosen client's logo (sent by the platform) replaces the Oracle mark in Responsys's bar;
+ *  - inside the platform its top bar is hidden: it reports its tabs to the platform, which shows
+ *    them in its own bar, and opens the tab the platform asks for.
  */
 export function embedScript(platformOrigin: string) {
   return `(function(){var P=${JSON.stringify(platformOrigin)},q=new URLSearchParams(location.search);
 try{if(q.get('account'))sessionStorage.removeItem('rci.loginPending')}catch(e){}
 if(window.top===window)return;
-function tell(s){try{parent.postMessage({source:'responsys',state:s},P)}catch(e){}}
+document.documentElement.classList.add('platform-embedded');
+function tell(s,x){try{parent.postMessage(Object.assign({source:'responsys',state:s},x||{}),P)}catch(e){}}
+var lastTabs='';function tabBtns(){var n=document.querySelector('header nav[aria-label="Main"]');return n?[].slice.call(n.querySelectorAll('button')):[]}
+function tabs(){var b=tabBtns();if(!b.length)return;var t=b.map(function(x){return x.textContent.trim()}),a='';b.forEach(function(x){if(x.getAttribute('aria-current')==='page')a=x.textContent.trim()});var k=JSON.stringify([t,a]);if(k!==lastTabs){lastTabs=k;tell('tabs',{tabs:t,active:a})}}
+new MutationObserver(tabs).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']});
 var brand=null;function apply(){if(!brand||!brand.logo)return;var im=document.querySelectorAll('img[alt="Oracle"]');for(var i=0;i<im.length;i++){var x=im[i];x.src=brand.logo;x.alt=(brand.name||'Client')+' logo';x.style.width='auto';x.style.maxWidth='150px';x.style.height='36px';x.style.objectFit='contain';x.style.borderRadius='6px';if(!brand.onDark){x.style.background='#fff';x.style.padding='3px 6px'}}}
-window.addEventListener('message',function(e){if(e.origin!==P||!e.data||e.data.source!=='platform')return;brand=e.data;apply();new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true})});
+window.addEventListener('message',function(e){if(e.origin!==P||!e.data||e.data.source!=='platform')return;
+if(e.data.tab){tabBtns().forEach(function(x){if(x.textContent.trim()===e.data.tab)x.click()});return}
+if(e.data.askTabs){lastTabs='';tabs();return}
+brand=e.data;apply();new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true})});
 tell('ready');
 if(q.get('signinError')){tell('signin-error:'+q.get('signinError'));return}
 if(location.pathname.indexOf('/api/')===0)return;

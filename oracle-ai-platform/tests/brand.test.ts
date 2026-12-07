@@ -126,7 +126,7 @@ describe("supplied Responsys release", () => {
 });
 
 describe("Responsys inside the platform", () => {
-  it("hides only Responsys's own account button, once", async () => {
+  it("hides only Responsys's account button and, inside the platform, its top bar, once", async () => {
     const { embedStyle, EMBED_CSS } =
       await import("../server/responsys-gateway");
     const out = embedStyle(
@@ -137,7 +137,8 @@ describe("Responsys inside the platform", () => {
     );
     expect(embedStyle(out)).toBe(out);
     expect(EMBED_CSS).toBe(
-      '[data-testid="account-brand"]{display:none!important}',
+      '[data-testid="account-brand"]{display:none!important}' +
+        "html.platform-embedded body header.sticky{display:none!important}",
     );
   });
 });

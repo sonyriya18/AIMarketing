@@ -45,7 +45,7 @@ The key is saved only in the platform `.env`. Responsys receives the same key wh
 
 1. Sign in with your work email. Locally the first person to sign in becomes the **platform administrator**.
 2. **Choose your account** appears:
-   - **Amil Dental (set up)** or **Endeavour Group (set up)**: creates the client with all four applications and opens it.
+   - **Amil Dental** or **Endeavour Group**: the first time, this creates the client with all four applications and opens it.
    - **Other account**: enter the account name, official website, timezone and currency, tick the applications, then **Continue to applications**.
    - Next time, the same screen lists your accounts; pick one and continue. Use **Switch account** in the header to change client at any time.
 3. In **Provider console**, use **Branding & links** on the company to change logos, colours, websites or rules, or to add the client's own Oracle login addresses.
@@ -53,7 +53,7 @@ The key is saved only in the platform `.env`. Responsys receives the same key wh
 5. Open an application:
    - **Eloqua, Unity, Infinity:** go to **Data & connections**, add a source account (timezone and currency follow the client, e.g. Sydney/AUD for Endeavour Group), and upload exports. **Load sample data** loads clearly labelled synthetic data in the client's own terms (Dan Murphy's campaigns, audiences and pages for Endeavour Group; dental-plan campaigns and plan pages for Amil Dental). Then use Summary, Analyze, Compare, AI Simulator, Ask AI (with client-specific starting questions), the builders, drafts, reports and follow-up.
    - **Eloqua Email Builder:** choose a client email and **Brand kit** (Dan Murphy's or Endeavour Group corporate for Endeavour; Amil Dental). Emails use the brand's website look, and every button or column links to the specific page it talks about, chosen by name from the client's page list (for example *Dan Murphy's – wine*, *Plan – Dental Ouro Orto*). Add **2 columns** or **Bullet list** modules yourself, or ask **Refine with AI** (for example "Add a 2-column module linking wine and beer"); layout requests work even without an AI key.
-   - **Responsys:** opens like the others, with no separate login and no setup screens: the platform signs you in and opens the company's business account directly (*Amil* for Amil Dental, *Endeavour Group - DM* for Endeavour Group), with the client's logo in Responsys's bar. Every member with Responsys access gets in directly. If your browser blocks the sign-in inside the page, use **Open Responsys in a new tab**. For live data use **Data & connections / Manage connection** with `responsys\config\responsys-credentials.json` (see `responsys\INSTALL-WINDOWS.txt`).
+   - **Responsys:** opens like the others, with no separate login and no setup screens: the platform signs you in and opens the company's business account directly (*Amil* for Amil Dental, *Endeavour Group - DM* for Endeavour Group), in the same bar and style as the other applications (client logo, Summary, AI Simulator, Analyze Campaign, Compare Campaigns, Ask AI). Every member with Responsys access gets in directly. If your browser blocks the sign-in inside the page, use **Open Responsys in a new tab**. For live data use **Data & connections / Manage connection** with `responsys\config\responsys-credentials.json` (see `responsys\INSTALL-WINDOWS.txt`).
 
 ## 5. Check ChatGPT: double-click `3-CHECK-AI.cmd`
 

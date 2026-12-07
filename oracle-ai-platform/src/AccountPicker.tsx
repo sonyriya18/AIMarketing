@@ -226,7 +226,7 @@ export function AccountPicker({
             ))}
             {templates.map((t) => (
               <option key={t.key} value={"template:" + t.key}>
-                {t.brand.displayName || t.name} (set up)
+                {t.brand.displayName || t.name}
               </option>
             ))}
             {session.provider && <option value="other">Other account</option>}
@@ -276,12 +276,6 @@ export function AccountPicker({
                   <span className="chip">{ROLE_LABEL[workspace.role]}</span>
                 )}
               </div>
-              {template && (
-                <small className="muted">
-                  Sets up this client with all four applications and opens it.
-                  You are its administrator.
-                </small>
-              )}
             </div>
           </div>
         )}

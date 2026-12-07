@@ -65,7 +65,7 @@ test("a client template brings the logo, rules and documentation links", async (
 }) => {
   await signIn(page, "consultant@example.test");
   // Amil Dental is offered on the account picker as a ready client template.
-  await chooseAccount(page, "Amil Dental (set up)");
+  await chooseAccount(page, "Amil Dental");
   // The top bar shows only the Oracle mark; the client's logo sits next to the greeting.
   const header = page.getByRole("button", { name: "Company home" });
   await expect(header.getByRole("img")).toHaveCount(1);
