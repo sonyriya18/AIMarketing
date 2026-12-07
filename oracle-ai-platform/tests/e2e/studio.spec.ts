@@ -1,6 +1,7 @@
 // Responsys-level screens for Eloqua, Unity and Infinity on the synthetic sample data:
 // deep dive, head-to-head, flows, email builder, audience builder and customer profile.
 import { test, expect, type Page } from "@playwright/test";
+import { addAccount, signIn } from "./helpers";
 
 async function openWithSample(page: Page, product: string) {
   await page.goto("/");
@@ -22,32 +23,12 @@ test("deep dives, head-to-head, flows and builders for all three tools", async (
   page,
 }) => {
   test.setTimeout(180000);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Work email").fill("consultant@example.test");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  // Earlier tests may already have created companies: then the form is in the Provider console.
-  await expect(
-    page
-      .getByLabel("Company name")
-      .or(page.getByRole("button", { name: "Provider console" })),
-  ).toBeVisible();
-  if (!(await page.getByLabel("Company name").isVisible()))
-    await page.getByRole("button", { name: "Provider console" }).click();
-  await page.getByLabel("Company name").fill("Studio test");
-  for (const a of [
+  await signIn(page, "consultant@example.test");
+  await addAccount(page, "Studio test", [
     "Oracle Eloqua",
     "Oracle Unity Customer Data Platform",
     "Oracle Infinity",
-  ])
-    await page.getByLabel(a, { exact: true }).check();
-  await page
-    .getByRole("button", { name: "Create company", exact: true })
-    .click();
-  // Work inside the new company.
-  const ws = page.getByLabel("Workspace", { exact: true });
-  const previous = (await ws.isVisible()) ? await ws.inputValue() : "";
-  if (previous) await ws.selectOption({ label: "Studio test" });
+  ]);
 
   // Eloqua: campaign deep dive with preview, head-to-head, email builder.
   await openWithSample(page, "Oracle Eloqua");
@@ -128,7 +109,4 @@ test("deep dives, head-to-head, flows and builders for all three tools", async (
     path: "test-results/journey-flow.png",
     fullPage: true,
   });
-  // Leave the user in the company the other tests use.
-  if (previous)
-    await page.getByLabel("Workspace", { exact: true }).selectOption(previous);
 });

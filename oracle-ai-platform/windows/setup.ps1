@@ -17,7 +17,7 @@ function Set-EnvLine($file, $name, $value) {
   [IO.File]::WriteAllText($file, (($out -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 }
 
-Say '=== Oracle AI Platform setup (Responsys, Eloqua, Unity, Infinity) ===' 'Green'
+Say '=== CX Marketing AI Intelligence & Activation Hub setup (Responsys, Eloqua, Unity, Infinity) ===' 'Green'
 if ($platform -match '\.zip\\' -or $platform -like "$env:TEMP*") { Fail 'Extract the package to a normal folder first (for example C:\Apps), then run 1-SETUP.cmd from there.' }
 
 Say '[1/4] Checking the package...'

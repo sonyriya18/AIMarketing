@@ -22,8 +22,24 @@ describe("client branding", () => {
     expect(b.facts?.every((f) => f.source.startsWith("https://"))).toBe(true);
     expect(b.guardrails?.join(" ")).toMatch(/18\+/);
   });
-  it("offers only Endeavour Group as a client template", () => {
-    expect(CLIENT_TEMPLATES.map((t) => t.key)).toEqual(["endeavour-group"]);
+  it("offers Endeavour Group and Amil Dental as client templates", () => {
+    expect(CLIENT_TEMPLATES.map((t) => t.key)).toEqual([
+      "endeavour-group",
+      "amil-dental",
+    ]);
+    const amil = templateBrand("amil-dental")!;
+    expect(parseBrand(amil).displayName).toBe("Amil Dental");
+    expect(amil.website).toBe("https://www.amildental.com.br/");
+    expect(amil.responsysAccount).toBe("Amil");
+    expect([amil.timezone, amil.currency]).toEqual([
+      "America/Sao_Paulo",
+      "BRL",
+    ]);
+    expect(
+      amil.facts?.every((f) =>
+        f.source.startsWith("https://www.amildental.com.br"),
+      ),
+    ).toBe(true);
   });
   it("rejects unsafe links, logos and unknown fields", () => {
     expect(() => parseBrand({ website: "http://example.com" })).toThrow(

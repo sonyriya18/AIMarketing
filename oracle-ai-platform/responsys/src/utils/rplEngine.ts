@@ -107,6 +107,8 @@ export const THEMES = {
   purple: { primary: '#461bff', accent: '#00adff', name: 'Violet' },
   cyan: { primary: '#0088cc', accent: '#461bff', name: 'Cyan' },
   navy: { primary: '#1e1b4b', accent: '#00adff', name: 'Business navy' },
+  green: { primary: '#1c4220', accent: '#4f8a3c', name: "Dan Murphy's green" },
+  gold: { primary: '#2f5233', accent: '#c9a227', name: 'Green and gold' },
 };
 
 export interface BuildOptions {

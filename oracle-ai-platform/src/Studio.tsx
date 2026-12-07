@@ -3,6 +3,8 @@
 // campaign preview, the Unity audience builder and customer profile. All numbers come from the
 // server (/sources/:id/studio); this file only arranges and draws them.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useClientBrand, useLogoData, sectorLegal } from "./Brand";
+import type { Brand } from "../shared/clients";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -909,6 +911,67 @@ const STARTERS: Record<
     ],
   },
 };
+/** A first email in the client's voice, using only facts verified on its official website. */
+function clientEmailStarter(
+  b: Brand,
+): { subject: string; preheader: string; blocks: Omit<Block, "id">[] } | null {
+  if (!b.displayName || !b.website) return null;
+  if (b.template === "amil-dental")
+    return {
+      subject: "Care for your smile, any time of day",
+      preheader: "24-hour support and accredited dentists across Brazil.",
+      blocks: [
+        { type: "heading", text: "Your smile, with Amil Dental", url: "" },
+        {
+          type: "text",
+          text: "Get help when you need it: Amil Dental has a 24-hour customer service centre and a 24-hour dental emergency service.",
+          url: "",
+        },
+        {
+          type: "text",
+          text: "Find accredited dentists across Brazil, with X-rays, including panoramic X-rays, in all plans. Plans can be contracted online on the official website.",
+          url: "",
+        },
+        { type: "button", text: "Explore dental plans", url: b.website },
+      ],
+    };
+  if (b.template === "endeavour-group")
+    return {
+      subject: "News from Endeavour Group",
+      preheader: "Creating a more sociable future, together.",
+      blocks: [
+        {
+          type: "heading",
+          text: "Creating a more sociable future, together",
+          url: "",
+        },
+        {
+          type: "text",
+          text: "Endeavour Group is Australia's largest retail drinks network and portfolio of licensed hotels, with brands including Dan Murphy's, BWS, ALH and Langtons.",
+          url: "",
+        },
+        {
+          type: "text",
+          text: "Here is our latest update for partners and customers. Visit our website for the full story.",
+          url: "",
+        },
+        { type: "button", text: "Visit Endeavour Group", url: b.website },
+      ],
+    };
+  return {
+    subject: `News from ${b.displayName}`,
+    preheader: b.summary || "Our latest update.",
+    blocks: [
+      { type: "heading", text: `News from ${b.displayName}`, url: "" },
+      {
+        type: "text",
+        text: b.summary || "Here is our latest update.",
+        url: "",
+      },
+      { type: "button", text: "Visit our website", url: b.website },
+    ],
+  };
+}
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -921,21 +984,41 @@ const safeUrl = (u: string) => (/^https:\/\//i.test(u.trim()) ? u.trim() : "#");
 let blockSeq = 0;
 const newId = () => "b" + ++blockSeq;
 
-export function emailHtml(blocks: Block[], brand: string) {
+/** The client's look for emails: logo, colours, website and the legal line for its sector. */
+export interface EmailKit {
+  logo?: string;
+  color?: string;
+  accent?: string;
+  website?: string;
+  legal?: string;
+}
+export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
+  const ink = kit.color || "#1d1d1f",
+    button = kit.accent || kit.color || "#c74634";
   const body = blocks
     .map((b) => {
       if (b.type === "heading")
-        return `<h1 style="font-size:24px;line-height:1.3;margin:0 0 12px;color:#1d1d1f">${esc(b.text)}</h1>`;
+        return `<h1 style="font-size:24px;line-height:1.3;margin:0 0 12px;color:${ink}">${esc(b.text)}</h1>`;
       if (b.type === "text")
         return `<p style="font-size:15px;line-height:1.6;margin:0 0 14px;color:#3a3a3c">${esc(b.text).replace(/\n/g, "<br>")}</p>`;
       if (b.type === "button")
-        return `<p style="margin:18px 0"><a href="${esc(safeUrl(b.url))}" style="display:inline-block;background:#c74634;color:#fff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:bold">${esc(b.text || "Learn more")}</a></p>`;
+        return `<p style="margin:18px 0"><a href="${esc(safeUrl(b.url))}" style="display:inline-block;background:${button};color:#fff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:bold">${esc(b.text || "Learn more")}</a></p>`;
       if (b.type === "image")
         return `<p style="margin:0 0 14px"><img src="${esc(safeUrl(b.url))}" alt="${esc(b.text)}" style="max-width:100%;border-radius:6px"></p>`;
       return `<hr style="border:0;border-top:1px solid #e5e5e5;margin:20px 0">`;
     })
     .join("\n");
-  return `<div style="background:#f4f4f2;padding:24px 0"><div style="max-width:600px;margin:0 auto;background:#fff;padding:32px;border-radius:8px">${body}<p style="font-size:12px;color:#8a8a8e;margin-top:28px;border-top:1px solid #eee;padding-top:14px">${esc(brand)} · You receive this email because you subscribed. <a href="#unsubscribe" style="color:#8a8a8e">Unsubscribe</a></p></div></div>`;
+  const header = kit.logo
+    ? `<div style="padding:0 0 18px;margin:0 0 22px;border-bottom:3px solid ${button}"><img src="${esc(kit.logo)}" alt="${esc(brand)}" style="height:40px;width:auto;display:block"></div>`
+    : "";
+  const site =
+    kit.website && /^https:\/\//i.test(kit.website)
+      ? ` · <a href="${esc(kit.website)}" style="color:#8a8a8e">${esc(kit.website.replace(/^https:\/\/(www\.)?/i, "").replace(/\/$/, ""))}</a>`
+      : "";
+  const legal = kit.legal
+    ? `<p style="font-size:11px;color:#8a8a8e;margin:8px 0 0">${esc(kit.legal)}</p>`
+    : "";
+  return `<div style="background:#f4f4f2;padding:24px 0"><div style="max-width:600px;margin:0 auto;background:#fff;padding:32px;border-radius:8px">${header}${body}<p style="font-size:12px;color:#8a8a8e;margin-top:28px;border-top:1px solid #eee;padding-top:14px">${esc(brand)}${site} · You receive this email because you subscribed. <a href="#unsubscribe" style="color:#8a8a8e">Unsubscribe</a></p>${legal}</div></div>`;
 }
 
 export function emailChecks(
@@ -997,7 +1080,12 @@ export function EmailBuilder({
   report: Report | null;
   notify: (m: string) => void;
 }) {
-  const [brand, setBrand] = useState(source.name.replace(/\s*[—-].*$/, "")),
+  const client = useClientBrand();
+  const logoData = useLogoData(client.logos?.primary);
+  const clientStarter = useMemo(() => clientEmailStarter(client), [client]);
+  const [brand, setBrand] = useState(
+      client.displayName || source.name.replace(/\s*[—-].*$/, ""),
+    ),
     [subject, setSubject] = useState(""),
     [preheader, setPreheader] = useState(""),
     [blocks, setBlocks] = useState<Block[]>([]),
@@ -1065,13 +1153,26 @@ export function EmailBuilder({
     );
   };
   const start = (k: string) => {
-    const s = STARTERS[k]!;
+    const s = k === "client" && clientStarter ? clientStarter : STARTERS[k]!;
     setSubject(s.subject);
     setPreheader(s.preheader);
     setBlocks(s.blocks.map((b) => ({ ...b, id: newId() })));
   };
-  useEffect(() => start("webinar"), []);
-  const html = useMemo(() => emailHtml(blocks, brand), [blocks, brand]);
+  useEffect(() => start(clientStarter ? "client" : "webinar"), []);
+  const kit: EmailKit = useMemo(
+    () => ({
+      logo: logoData,
+      color: client.color,
+      accent: client.accent,
+      website: client.website,
+      legal: sectorLegal(client),
+    }),
+    [logoData, client],
+  );
+  const html = useMemo(
+    () => emailHtml(blocks, brand, kit),
+    [blocks, brand, kit],
+  );
   const checks = emailChecks(subject, preheader, blocks);
   const set = (id: string, patch: Partial<Block>) =>
     setBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
@@ -1167,9 +1268,14 @@ export function EmailBuilder({
         extra={
           <Field label="Start from">
             <select
-              defaultValue="webinar"
+              defaultValue={clientStarter ? "client" : "webinar"}
               onChange={(e) => start(e.target.value)}
             >
+              {clientStarter && (
+                <option value="client">
+                  {client.displayName || "Client"} email
+                </option>
+              )}
               <option value="blank">Blank</option>
               <option value="webinar">Webinar invitation</option>
               <option value="newsletter">Newsletter</option>
@@ -1200,6 +1306,20 @@ export function EmailBuilder({
                   "Make the tone friendlier",
                   "Make the call to action stronger",
                   "Tighten the copy and remove repetition",
+                  ...(client.sector === "liquor_retail"
+                    ? [
+                        "Add a responsible-drinking reminder and keep it for adults 18+",
+                      ]
+                    : client.sector === "dental_health"
+                      ? [
+                          "Mention the 24-hour support listed on the official website",
+                        ]
+                      : []),
+                  ...(client.displayName
+                    ? [
+                        `Match the ${client.displayName} brand voice from its website`,
+                      ]
+                    : []),
                 ].map((q) => (
                   <button
                     key={q}
@@ -1389,7 +1509,7 @@ export function EmailBuilder({
             <EmailPreview
               subject={proposal ? proposal.subject : subject}
               preheader={proposal ? proposal.preheader : preheader}
-              html={proposal ? emailHtml(proposal.blocks, brand) : html}
+              html={proposal ? emailHtml(proposal.blocks, brand, kit) : html}
               from={brand}
             />
           </div>
@@ -1427,6 +1547,25 @@ export function AudienceBuilder({
   report: Report | null;
   notify: (m: string) => void;
 }) {
+  const client = useClientBrand();
+  // Client-specific starting points; the AI maps them to this source's fields and reports any
+  // field it does not have.
+  const audienceIdeas =
+    client.sector === "dental_health"
+      ? [
+          "Prospects in São Paulo with an email address and marketing consent",
+          "Members whose plan started in the last 30 days",
+          "People who visited dental plan pages but have not enrolled",
+        ]
+      : client.sector === "liquor_retail"
+        ? [
+            "Customers aged 18 or over with email consent in New South Wales",
+            "Age-verified customers who ordered in the last 90 days",
+            "Customers with email consent who have not purchased in 12 months",
+          ]
+        : client.displayName
+          ? ["People with an email address and marketing consent"]
+          : [];
   const [match, setMatch] = useState<"all" | "any">("all"),
     [conds, setConds] = useState<Cond[]>([]),
     [fields, setFields] = useState<Record<string, string>>({}),
@@ -1567,6 +1706,26 @@ export function AudienceBuilder({
           <Sparkles size={15} /> Build with AI
         </Button>
       </div>
+      {audienceIdeas.length > 0 && (
+        <div
+          className="refine-chips"
+          aria-label="Audience ideas for this client"
+        >
+          {audienceIdeas.map((q) => (
+            <button
+              key={q}
+              type="button"
+              className="chip"
+              onClick={() => {
+                setRequest(q);
+                check(conds, { request: q });
+              }}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="cond-head">
         People who match
         <select
@@ -1865,6 +2024,7 @@ export function BuilderPage({
   report,
   notify,
   onOpen,
+  onAsk,
 }: {
   app: string;
   studio: Studio | null;
@@ -1872,8 +2032,11 @@ export function BuilderPage({
   report: Report | null;
   notify: (m: string) => void;
   onOpen: (key: string) => void;
+  onAsk?: (q: string) => void;
 }) {
   const [view, setView] = useState("builder");
+  const client = useClientBrand();
+  const who = client.displayName ? ` for ${client.displayName}` : "";
   if (app === "eloqua")
     return <EmailBuilder source={source} report={report} notify={notify} />;
   if (app === "unity")
@@ -1904,6 +2067,29 @@ export function BuilderPage({
     );
   return (
     <>
+      {onAsk && (
+        <Panel
+          title="Improve this journey with AI"
+          subtitle={`Answers use this snapshot's measured journeys and the client's website facts and marketing rules${who}. Suggestions are proposals; nothing changes in Infinity.`}
+        >
+          <div className="refine-chips">
+            {[
+              `Where do visitors drop off most in the journey, and what should we change first${who}?`,
+              `Which landing pages lose the most visitors on arrival, and what would improve them${who}?`,
+              `Which tracking gaps make this journey analysis unreliable, and how do we fix them?`,
+            ].map((q) => (
+              <button
+                key={q}
+                type="button"
+                className="chip"
+                onClick={() => onAsk(q)}
+              >
+                <Sparkles size={12} /> {q}
+              </button>
+            ))}
+          </div>
+        </Panel>
+      )}
       <StudioFlows studio={studio} />
       {studio && (
         <Panel
@@ -1998,6 +2184,7 @@ export function StudioTab({
         report={report}
         notify={notify}
         onOpen={onSelect}
+        onAsk={onAsk}
       />
     );
   if (view === "compare")

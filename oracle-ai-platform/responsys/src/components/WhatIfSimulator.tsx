@@ -45,7 +45,7 @@ import { campaignObjects, journeyForFlow, programEdges, programObjects } from '.
 import { journeyFor } from '../../shared/scenario/journeys';
 import { JourneyCampaigns } from './JourneyCampaigns';
 import { ProgramFlowDiagram } from './ProgramFlowDiagram';
-import { packFor } from '../content/packs';
+import { businessOf, packFor } from '../content/packs';
 import { withWebsiteOffer } from '../content/journeyTemplates';
 import { usableWebsiteOffer } from '../../shared/business/offers';
 import { WebsiteOfferPicker } from './WebsiteOfferPicker';
@@ -255,7 +255,7 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
   const base = useMemo(() => baseCampaign ? baselineFrom(baseCampaign.name, baseCampaign.campaignId, baseCampaign.metrics, channelOf(baseCampaign.channel)) : accountBase, [baseCampaign, accountBase]);
 
   const pack = packFor(account);
-  const journeyDefinition = useMemo(() => journeyFor(strategyKey, pack.id === 'starter' ? 'general' : 'dental'), [strategyKey, pack.id]);
+  const journeyDefinition = useMemo(() => journeyFor(strategyKey, businessOf(pack)), [strategyKey, pack.id]);
   const flow = useMemo(() => buildStrategyFlow(journeyDefinition, strategy.name), [strategy.name, journeyDefinition]);
   const journey = useMemo(() => journeyForFlow(journeyDefinition, flow), [journeyDefinition, flow]);
   const [campaignId, setCampaignId] = useState<string | null>(null);

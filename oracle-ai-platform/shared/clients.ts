@@ -16,8 +16,10 @@ export interface Brand {
   template?: string;
   displayName?: string;
   summary?: string;
-  sector?: "liquor_retail" | "general";
+  sector?: "liquor_retail" | "dental_health" | "general";
   color?: string;
+  /** Second brand colour (buttons, highlights) for client-branded emails and screens. */
+  accent?: string;
   logos?: { primary?: string; secondary?: string; onDark?: string };
   website?: string;
   links?: BrandLink[];
@@ -39,6 +41,8 @@ export const BUNDLED_LOGOS = [
   "/brand/endeavour-group.svg",
   "/brand/endeavour-group-white.svg",
   "/brand/danmurphys-logo.svg",
+  "/brand/amil-dental.png",
+  "/brand/amil-dental-white.png",
 ] as const;
 
 export const CLIENT_TEMPLATES: {
@@ -110,6 +114,66 @@ export const CLIENT_TEMPLATES: {
       currency: "AUD",
     },
   },
+  {
+    key: "amil-dental",
+    name: "Amil",
+    slug: "amil",
+    brand: {
+      template: "amil-dental",
+      displayName: "Amil Dental",
+      summary:
+        "Amil Dental offers dental plans in Brazil for individuals, families and companies, with online contracting on its official website.",
+      sector: "dental_health",
+      color: "#461bff",
+      accent: "#00adff",
+      logos: {
+        primary: "/brand/amil-dental.png",
+        onDark: "/brand/amil-dental-white.png",
+      },
+      website: "https://www.amildental.com.br/",
+      links: [
+        { label: "Amil Dental website", url: "https://www.amildental.com.br/" },
+      ],
+      appLinks: {},
+      // The business account Responsys already knows for this client (its own preset).
+      responsysAccount: "Amil",
+      responsysWebsite: "https://www.amildental.com.br/",
+      facts: [
+        {
+          id: "W1",
+          text: "Amil Dental sells dental plans for individuals, families and companies, with contracting fully online on its official website.",
+          source: "https://www.amildental.com.br/",
+        },
+        {
+          id: "W2",
+          text: "The website lists a 24-hour customer service centre and a 24-hour dental emergency service.",
+          source: "https://www.amildental.com.br/",
+        },
+        {
+          id: "W3",
+          text: "The website lists accredited dentists across Brazil, and X-rays including panoramic X-rays in all plans.",
+          source: "https://www.amildental.com.br/",
+        },
+        {
+          id: "W4",
+          text: "The website says the plan can be used 24 hours after payment is confirmed (credit card or annual bank slip).",
+          source: "https://www.amildental.com.br/",
+        },
+        {
+          id: "W5",
+          text: "Member benefits listed on the website: booking a first appointment in the app (selected cities in RJ and SP), exclusive conditions on Invisalign aligners, and a pharmacy discount.",
+          source: "https://www.amildental.com.br/",
+        },
+      ],
+      guardrails: [
+        "Prices, plans and offers may only be copied from the official Amil Dental website, with their eligibility and waiting-period (carência) terms.",
+        "Contact only people with marketing consent (LGPD), and never promise treatment results or health outcomes.",
+      ],
+      researchedOn: "2026-12-07",
+      timezone: "America/Sao_Paulo",
+      currency: "BRL",
+    },
+  },
 ];
 
 /** Official Oracle documentation per product (each address verified to answer on 2026-11-19). */
@@ -158,5 +222,6 @@ export const PRODUCT_DOCS: Record<ProductId, BrandLink[]> = {
 
 export const SECTOR_LABEL = {
   liquor_retail: "Liquor retail",
+  dental_health: "Dental health plans",
   general: "General business",
 } as const;

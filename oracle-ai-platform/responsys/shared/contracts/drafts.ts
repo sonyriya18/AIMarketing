@@ -33,7 +33,7 @@ export const EmailContentSchema = z
     appBanner: z.boolean(),
     statsBand: z.boolean(),
     legal: text(4000),
-    theme: z.enum(['purple', 'cyan', 'navy']),
+    theme: z.enum(['purple', 'cyan', 'navy', 'green', 'gold']),
   })
   .strict();
 

@@ -384,7 +384,14 @@ export interface Session {
     role: Role;
     permissions: Permission[];
   } | null;
-  workspaces: { id: string; name: string; slug?: string; role: Role }[];
+  workspaces: {
+    id: string;
+    name: string;
+    slug?: string;
+    role: Role;
+    status?: string;
+    brand?: import("./clients").Brand;
+  }[];
   products: ProductId[];
   csrf: string;
   mode: string;

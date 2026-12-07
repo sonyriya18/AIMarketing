@@ -65,9 +65,27 @@ describe('campaign-specific business email templates', () => {
     expect(pack.templates.filter((t) => t.channel === 'Email').every((t) => t.journeyCampaignId)).toBe(true);
     expect(packFor({ ...account, contentPack: 'amil_example' }).id).toBe('amil_example');
     expect(packFor({ ...account, name: 'Another business' }).id).toBe('starter');
+    // Endeavour Group - DM now gets its own Dan Murphy's pack (liquor retail), never dental copy.
     const dm = { ...account, name: 'Endeavour Group - DM' };
-    expect(packFor(dm).id).toBe('starter');
-    expect(packFor(dm).brand(dm).name).toBe('Endeavour Group - DM');
+    expect(packFor(dm).id).toBe('endeavour_business');
+    expect(packFor(dm).brand(dm).name).toBe("Dan Murphy's");
     expect(packFor(dm).templates.some((t) => t.id.startsWith('JB-DENTAL'))).toBe(false);
+    expect(packFor({ ...account, name: 'Shop', brand: { officialWebsite: 'https://www.danmurphys.com.au/dm/home' } } as Account).id).toBe('endeavour_business');
+  });
+  it('writes responsible, age-gated Dan Murphy\'s copy with its own colours', () => {
+    const templates = journeyEmailTemplates('liquor').filter((t) => t.email);
+    expect(templates.length).toBeGreaterThan(0);
+    for (const t of templates) {
+      expect(t.id.startsWith('JB-LIQUOR')).toBe(true);
+      expect(t.email!.eyebrow).toBe("DAN MURPHY'S");
+      expect(['green', 'gold']).toContain(t.email!.theme);
+      expect(t.email!.legal).toMatch(/under the age of 18/);
+      expect(JSON.stringify(t.email)).not.toMatch(/\d+%|\$\d|free delivery/i);
+    }
+    for (const key of ['engagement', 'reengage', 'welcome'] as const) {
+      const j = journeyFor(key, 'liquor');
+      expect(j.business).toBe('liquor');
+      expect(JSON.stringify([j.entry, j.exclusions])).toMatch(/AGE_VERIFIED|PREFERENCE/);
+    }
   });
 });

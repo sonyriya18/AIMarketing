@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { BrandLogos, DocsLink } from "./Brand";
+import { BrandLogos, ClientContext, DocsLink } from "./Brand";
 import {
   ArrowRight,
   Bell,
@@ -59,6 +59,7 @@ import {
 } from "./Workflows";
 import { Login, Setup, Home, pendingCompany, type Intent } from "./Home";
 import { ProviderConsole } from "./Provider";
+import { AccountPicker, accountChoice } from "./AccountPicker";
 
 // Responsys single sign-on sends signed-out users here with ?next=/sso/authorize?...; continue
 // that sign-in after the platform sign-in. Only that exact same-origin path is accepted.
@@ -87,6 +88,7 @@ export default function App() {
     [app, setApp] = useState<ProductId | "cross" | null>(null),
     [intent, setIntent] = useState<Intent>({}),
     [provider, setProvider] = useState(false),
+    [picking, setPicking] = useState(false),
     [error, setError] = useState<unknown>(null);
   const reload = useCallback(async () => {
     try {
@@ -97,6 +99,8 @@ export default function App() {
       if (s && wanted) {
         pendingCompany.clear();
         const w = s.workspaces.find((x) => x.slug === wanted);
+        // A company sign-in link already names the account: no need to choose again.
+        if (w) accountChoice.set(w.id);
         if (w && w.id !== s.workspace?.id) {
           await api("/session/workspace", { id: w.id });
           s = await api<Session | null>("/session");
@@ -152,10 +156,48 @@ export default function App() {
   if (!session) return <Login onDone={reload} />;
   const openCompany = async (wid: string) => {
     await api("/session/workspace", { id: wid });
+    accountChoice.set(wid);
     setProvider(false);
     setApp(null);
     await reload();
   };
+  // After signing in, the person first chooses the client account (like Responsys's own
+  // "Choose your account"); "Switch account" in the header shows it again.
+  const pick = async (wid: string) => {
+    await api("/session/workspace", { id: wid });
+    setPicking(false);
+    setProvider(false);
+    setApp(null);
+    await reload();
+  };
+  // Someone with a single account and no provider rights has nothing to choose.
+  const choice = session.provider || session.workspaces.length > 1;
+  if (
+    choice &&
+    !(session.provider && provider) &&
+    (picking || !accountChoice.done() || !session.workspace)
+  )
+    return (
+      <>
+        <ErrorBox error={error} />
+        <AccountPicker
+          session={session}
+          onOpen={pick}
+          onCancel={
+            session.workspace && accountChoice.done()
+              ? () => setPicking(false)
+              : undefined
+          }
+        />
+        {session.provider && (
+          <div className="account-picker-footer">
+            <Button onClick={() => setProvider(true)}>
+              <Building2 size={16} /> Client companies and subscriptions
+            </Button>
+          </div>
+        )}
+      </>
+    );
   if (!session.workspace && !(session.provider && provider))
     return (
       <>
@@ -197,7 +239,7 @@ export default function App() {
             <strong>
               {session.workspace.brand?.displayName || session.workspace.name}
             </strong>
-            <small>Oracle AI Assessment Platform</small>
+            <small>CX Marketing AI Intelligence &amp; Activation Hub</small>
           </div>
         </button>
         <div className="top-actions">
@@ -212,11 +254,15 @@ export default function App() {
               {provider ? "Company home" : "Provider console"}
             </Button>
           )}
+          <Button onClick={() => setPicking(true)}>
+            <RefreshCw size={16} /> Switch account
+          </Button>
           <select
             aria-label="Workspace"
             value={session.workspace.id}
             onChange={async (e) => {
               await api("/session/workspace", { id: e.target.value });
+              accountChoice.set(e.target.value);
               setApp(null);
               setProvider(false);
               await reload();
@@ -237,6 +283,7 @@ export default function App() {
             aria-label="Sign out"
             onClick={async () => {
               await api("/auth/logout", {});
+              accountChoice.clear();
               setApp(null);
               await reload();
             }}
@@ -273,14 +320,16 @@ export default function App() {
           onSwitch={choose}
         />
       ) : app && isApp(app) ? (
-        <Application
-          key={session.workspace.id + app + JSON.stringify(intent)}
-          app={app}
-          intent={intent}
-          session={session}
-          onSwitch={choose}
-          onSettingsChange={reload}
-        />
+        <ClientContext.Provider value={session.workspace.brand}>
+          <Application
+            key={session.workspace.id + app + JSON.stringify(intent)}
+            app={app}
+            intent={intent}
+            session={session}
+            onSwitch={choose}
+            onSettingsChange={reload}
+          />
+        </ClientContext.Provider>
       ) : (
         <Home
           session={session}
@@ -830,6 +879,7 @@ function Application({
                   setStudioKey(k);
                   setTab("analyze");
                 }}
+                onAsk={handlers.onAsk}
                 notify={notify}
               />
             )}

@@ -76,7 +76,7 @@ export interface EmailContent {
   appBanner: boolean; // "Amil Clientes app" banner module
   statsBand: boolean; // Amil facts band (members, service points, years)
   legal: string;
-  theme: 'purple' | 'cyan' | 'navy';
+  theme: 'purple' | 'cyan' | 'navy' | 'green' | 'gold';
 }
 
 export interface SmsContent {

@@ -332,7 +332,8 @@ describe.sequential("Imports, reports and persistence (D1, D2, D7)", () => {
     const rep = await as("analyst")
       .post(`/sources/${eloquaSrc}/reports`, {})
       .expect(200);
-    expect(rep.body.warnings[0]).toMatch(/PARTIAL/);
+    // Other warnings (e.g. stale data as the fixture ages) may come first.
+    expect(rep.body.warnings.some((w: string) => /PARTIAL/.test(w))).toBe(true);
   });
   it("imports the synthetic Eloqua batch idempotently and produces a sourced assessment", async () => {
     const first = await as("analyst")

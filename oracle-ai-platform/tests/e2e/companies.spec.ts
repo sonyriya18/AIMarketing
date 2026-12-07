@@ -1,5 +1,6 @@
 // Several client companies, each with its own entitled applications (example names only).
 import { test, expect } from "@playwright/test";
+import { addAccount, chooseAccount, homeHeading, signIn } from "./helpers";
 
 const companies: [string, string[]][] = [
   [
@@ -18,29 +19,15 @@ const companies: [string, string[]][] = [
 ];
 
 test("each client company sees only its own applications", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Work email").fill("consultant@example.test");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  // The provider creates each company with its subscribed tools.
-  for (const [i, [name, apps]] of companies.entries()) {
-    if (i === 1)
-      await page.getByRole("button", { name: "Provider console" }).click();
-    await page.getByLabel("Company name").fill(name);
-    for (const a of apps) await page.getByLabel(a, { exact: true }).check();
-    await page
-      .getByRole("button", { name: "Create company", exact: true })
-      .click();
-    if (i === 0)
-      await expect(
-        page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
-      ).toBeVisible();
-    else await expect(page.getByText(`Companies (${i + 1})`)).toBeVisible();
-  }
+  await signIn(page, "consultant@example.test");
+  // After signing in, the provider adds each company with its applications ("Other account").
+  for (const [name, apps] of companies) await addAccount(page, name, apps);
+  await page.getByRole("button", { name: "Provider console" }).click();
   await page.screenshot({
     path: "test-results/provider-console.png",
     fullPage: true,
   });
+  await page.getByRole("button", { name: "Company home" }).first().click();
   for (const [name, apps] of companies) {
     await page.getByLabel("Workspace").selectOption({ label: name });
     await expect(page.locator(".portal .eyebrow")).toHaveText(
@@ -76,42 +63,27 @@ test("each client company sees only its own applications", async ({ page }) => {
 test("a client template brings the logo, rules and documentation links", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Work email").fill("consultant@example.test");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  // A provider without companies lands on the first-company form; otherwise open the console.
-  const template = page.getByLabel("Client template");
-  const consoleButton = page.getByRole("button", { name: "Provider console" });
-  await expect(template.or(consoleButton)).toBeVisible();
-  if (!(await template.isVisible())) await consoleButton.click();
-  await page
-    .getByLabel("Client template")
-    .selectOption({ label: "Endeavour Group" });
-  await expect(page.getByLabel("Company name")).toHaveValue("Endeavour Group");
-  await page.getByLabel("Company name").fill("Endeavour Group (template)");
-  await page.getByLabel("Company address").fill("edg-template");
-  for (const a of ["Oracle Eloqua", "Oracle Infinity"])
-    await page.getByLabel(a, { exact: true }).check();
-  await page
-    .getByRole("button", { name: "Create company", exact: true })
-    .click();
-  await expect(page.getByText("Companies (3)")).toBeVisible();
-  await page
-    .getByLabel("Workspace")
-    .selectOption({ label: "Endeavour Group (template)" });
-  await expect(
-    page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
-  ).toBeVisible();
-  // Only the Endeavour logo, in the header; no client panel on the home page.
+  await signIn(page, "consultant@example.test");
+  // Amil Dental is offered on the account picker as a ready client template.
+  await chooseAccount(page, "Amil Dental (set up)");
   const header = page.getByRole("button", { name: "Company home" });
   await expect(
-    header.getByRole("img", { name: "Endeavour Group logo" }),
-  ).toHaveAttribute("src", "/brand/endeavour-group-white.svg");
+    header.getByRole("img", { name: "Amil Dental logo" }),
+  ).toHaveAttribute("src", "/brand/amil-dental-white.png");
   await expect(header.getByRole("img")).toHaveCount(1);
+  const hero = page.getByRole("region", { name: "Client" });
+  await expect(
+    hero.getByRole("link", { name: /amildental\.com\.br/ }),
+  ).toHaveAttribute("href", "https://www.amildental.com.br/");
+  await expect(hero).toContainText("Dental health plans");
+  await expect(hero).toContainText("America/Sao_Paulo");
   await expect(
     page.getByRole("region", { name: "Client profile" }),
   ).toHaveCount(0);
+  // Quick actions lead straight into each application's builder.
+  await expect(
+    page.getByRole("navigation", { name: "Quick actions" }),
+  ).toContainText("Create an email");
   // Inside an application: the official Oracle documentation is one click away.
   await page
     .getByLabel("Select your application")
@@ -121,4 +93,10 @@ test("a client template brings the logo, rules and documentation links", async (
     "href",
     "https://docs.oracle.com/en/cloud/saas/marketing/eloqua-user/",
   );
+  // Switch account shows the picker again, with the other client still on offer.
+  await page.getByRole("button", { name: "Switch account" }).click();
+  await expect(
+    page.getByLabel("Account", { exact: true }).locator("option"),
+  ).toContainText(["Amil Dental"]);
+  await expect(homeHeading(page)).toHaveCount(0);
 });

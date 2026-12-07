@@ -66,7 +66,7 @@ export function JourneyCampaigns({ flow, journey, account, pack, campaign, templ
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-4 mt-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 content-start gap-3">
           {templates.map((item) => <button key={item.id} type="button" data-template={item.id} aria-pressed={item.id === template?.id} onClick={() => onTemplate(item.id)} className={`rounded-xl border-2 overflow-hidden text-left ${item.id === template?.id ? 'border-violet-600 shadow-md' : 'border-[#ece6df]'}`}>
-            <div className={`relative h-28 p-4 overflow-hidden ${journey.business === 'dental' ? 'bg-gradient-to-r from-[#461bff] to-[#00adff]' : 'bg-[#243551]'} text-white`}>
+            <div className={`relative h-28 p-4 overflow-hidden ${journey.business === 'dental' ? 'bg-gradient-to-r from-[#461bff] to-[#00adff]' : journey.business === 'liquor' ? 'bg-gradient-to-r from-[#1c4220] to-[#4f8a3c]' : 'bg-[#243551]'} text-white`}>
               {item.email?.heroImage && <img alt="" src={item.email.heroImage} className="absolute inset-0 w-full h-full object-cover opacity-25" />}
               <span className="relative block text-[10px] uppercase font-bold">{account.name}</span>
               <span className="relative block mt-2 text-sm font-bold">{item.email?.headline}</span>

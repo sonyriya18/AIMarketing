@@ -2,6 +2,7 @@
 // checks (B2). Uploads use the clearly SYNTHETIC files in examples/.
 import { test, expect, type Page } from "@playwright/test";
 import { resolve } from "node:path";
+import { addAccount } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 const errors: string[] = [];
@@ -137,23 +138,11 @@ test("company setup and entitled launcher", async () => {
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Work email").fill("admin@example.test");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  // A provider without companies starts on "Choose your account" and adds one.
   await expect(
-    page.getByRole("heading", { name: "Add your first client company" }),
+    page.getByRole("heading", { name: "Choose your account" }),
   ).toBeVisible();
-  await page.getByLabel("Company name").fill("Example Company");
-  for (const label of [
-    "Oracle Responsys",
-    "Oracle Eloqua",
-    "Oracle Unity Customer Data Platform",
-    "Oracle Infinity",
-  ])
-    await page.getByLabel(label, { exact: true }).check();
-  await page
-    .getByRole("button", { name: "Create company", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
-  ).toBeVisible();
+  await addAccount(page, "Example Company");
   // Only the subscribed tools are offered (no extra cross-tool card).
   await expect(
     page.getByRole("button", { name: /Combined evidence/ }),

@@ -11,7 +11,7 @@ import type { Account } from '../lib/types';
 import { businessWebsite, configuredBusiness } from '../../shared/business/accounts';
 import { journeyEmailTemplates } from './journeyTemplates';
 
-export type PackId = 'starter' | 'amil_example' | 'amil_business';
+export type PackId = 'starter' | 'amil_example' | 'amil_business' | 'endeavour_business';
 
 export interface ContentPack {
   id: PackId;
@@ -140,13 +140,31 @@ export const PACKS: Record<PackId, ContentPack> = {
     images: AMIL_IMAGES, profiles: STARTER_PROFILES, tokens: STARTER_TOKENS,
     brand: (a) => ({ ...neutralBrand('Amil Dental', { ...a.brand, domain: a.brand.domain || 'amildental.com.br' }), wordmark: ['amil', ' dental'], name: 'Amil Dental', memberAreaLabel: null }),
   },
+  endeavour_business: {
+    id: 'endeavour_business', version: 'endeavour-dm-journeys-2026-12-07.1', label: "Dan Murphy's business templates (Endeavour Group)",
+    templates: [...journeyEmailTemplates('liquor'),
+      t('DM-BIZ-SMS-RANGE', 'New range SMS', 'SMS', 'promo', 'Age-verified customers with SMS consent', { sms: { text: "Hi ${CONTACTS_LIST.FIRST_NAME}, see what is new at Dan Murphy's: ${clickthrough('NEW_RANGE')} Please enjoy responsibly. 18+ only. Reply STOP to opt out" } }),
+      t('DM-BIZ-SMS-WELCOME', 'Welcome SMS', 'SMS', 'welcome', 'Verified new account holders', { sms: { text: "Welcome to Dan Murphy's. Get started with your account: ${clickthrough('MY_ACCOUNT')} 18+ only. Reply STOP to opt out" } }),
+      t('DM-BIZ-PUSH-RANGE', 'New range push', 'WebPush', 'promo', 'Age-verified customers with push consent', { push: { title: "New at Dan Murphy's", body: 'Explore the latest range on the official website. Please enjoy responsibly.', link: 'NEW_RANGE', button1: 'Explore', button2: '', imageUrl: '' } }),
+    ],
+    images: STARTER_IMAGES, profiles: STARTER_PROFILES, tokens: STARTER_TOKENS,
+    brand: (a) => ({ ...neutralBrand("Dan Murphy's", { ...a.brand, domain: a.brand.domain || 'danmurphys.com.au' }), wordmark: ['Dan Murphy\'s', ''], name: "Dan Murphy's", memberAreaLabel: 'My account' }),
+  },
 };
+
+/** Business detected from the account: Amil Dental, Endeavour Group - Dan Murphy's, or general. */
+export function businessOf(pack: ContentPack): 'dental' | 'general' | 'liquor' {
+  return pack.id === 'starter' ? 'general' : pack.id === 'endeavour_business' ? 'liquor' : 'dental';
+}
 
 export function packFor(account: Account): ContentPack {
   if (account.contentPack === 'amil_example') return PACKS.amil_example;
   let officialAmil = false;
   try { officialAmil = /^(www\.)?amildental\.com\.br$/.test(new URL(businessWebsite(account) || '').hostname); } catch { /* Unknown business needs its own brand settings. */ }
-  return configuredBusiness(account.name)?.key === 'amil_dental' || officialAmil ? PACKS.amil_business : PACKS.starter;
+  if (configuredBusiness(account.name)?.key === 'amil_dental' || officialAmil) return PACKS.amil_business;
+  let officialDanMurphys = false;
+  try { officialDanMurphys = /^(www\.)?danmurphys\.com\.au$/.test(new URL(businessWebsite(account) || '').hostname); } catch { /* Unknown business needs its own brand settings. */ }
+  return configuredBusiness(account.name)?.key === 'endeavour_dm' || officialDanMurphys ? PACKS.endeavour_business : PACKS.starter;
 }
 
 export function rankPackTemplates(pack: ContentPack, ch: TemplateChannel, topic: CampaignTopic): AmilTemplate[] {

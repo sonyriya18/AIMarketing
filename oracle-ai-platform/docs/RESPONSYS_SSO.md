@@ -1,13 +1,13 @@
 # Responsys inside the platform (single sign-on)
 
-Responsys is the 4th tool in the platform. It is your **unchanged Responsys application**, opened from a company's home page. The platform does the sign-in, so:
+Responsys is the 4th tool in the platform. It is your Responsys application (with one documented content addition, below), opened from a company's home page. The platform does the sign-in, so:
 
 - only companies whose subscription includes **Oracle Responsys** can open it;
 - the person arrives in Responsys already signed in, with their platform email.
 
 No Responsys code is changed. Only Responsys's local settings file (`.env.local`) is switched from its own email sign-in to "sign in with the platform". A backup is kept.
 
-> **Current release (Windows package).** The `responsys/` folder is now the supplied Responsys Windows release (`AIMarketing-Claude-Upload.zip` with `AIMarketing-Dependencies-Part01`–`Part07`), byte-for-byte unchanged (`node preservation/verify-responsys.mjs` checks 186 files). It brings its own Node.js 24 (`responsys\runtime\node`) and PostgreSQL 16 (`responsys\runtime\pgsql`). `1-SETUP.cmd` runs its own `Setup.ps1` once to create its private database in `responsys\.local`. When the platform starts, it starts that database and runs Responsys the same way its `Start.ps1` does (`server/index.ts` with the prebuilt screens), with the platform's sign-in and ChatGPT settings passed in as environment variables. Nothing needs to be installed on the PC. See `START-HERE-WINDOWS.md`.
+> **Current release (Windows package).** The `responsys/` folder is now the supplied Responsys Windows release (`AIMarketing-Claude-Upload.zip` with `AIMarketing-Dependencies-Part01`–`Part07`), unchanged except for the Endeavour content pack described under *Changes to the supplied Responsys* (`node preservation/verify-responsys.mjs` checks 186 files against the current baseline; the supplied release's fingerprints are kept in `preservation/RESPONSYS_SUPPLIED_BASELINE.json`). It brings its own Node.js 24 (`responsys\runtime\node`) and PostgreSQL 16 (`responsys\runtime\pgsql`). `1-SETUP.cmd` runs its own `Setup.ps1` once to create its private database in `responsys\.local`. When the platform starts, it starts that database and runs Responsys the same way its `Start.ps1` does (`server/index.ts` with the prebuilt screens), with the platform's sign-in and ChatGPT settings passed in as environment variables. Nothing needs to be installed on the PC. See `START-HERE-WINDOWS.md`.
 
 ## Easiest: one port (3006), one login
 Set `RESPONSYS_DIR=<your Responsys folder>` in the platform's `.env`, then run `npm run dev`. The platform:
@@ -92,3 +92,21 @@ Every step is best-effort and never changes Responsys code or writes to its data
 | Live local test with the real, unmodified Responsys | Passes (Responsys on PostgreSQL 16, platform on embedded PostgreSQL). A company with Responsys opened Responsys signed in as the platform user; a company without it was refused. |
 | Live local test with the supplied Windows release (unchanged) | Passes on Linux with the same code: the platform started it, signed in through `/sso`, and the owner and an analyst of the same company both landed straight on the *Endeavour Group - DM* Summary with no setup screens. The Windows `.exe` runtime itself was not run here (no Windows machine in the test environment). |
 | Deployed or production test | Not done. |
+
+
+## Changes to the supplied Responsys (2026-12-07)
+
+Requested: campaign content must follow the client, as it already did for Amil. The supplied release had Amil Dental templates (copy, purple/cyan look, photos, website offers) and only a neutral navy template for every other account, including *Endeavour Group - DM*. A Dan Murphy's (liquor retail) pack was added in the same style. Amil behaviour is unchanged.
+
+| File | Change |
+|---|---|
+| `shared/scenario/journeys.ts` | New business type `liquor` with Dan Murphy's journeys for all eight strategies; audiences are age-verified (18+) and opted in. |
+| `src/content/journeyTemplates.ts` | Dan Murphy's email copy, eyebrow, bullets, legal line (responsible drinking, under-18 law) and green/gold themes. |
+| `src/content/packs.ts` | New pack `endeavour_business` (templates, SMS and push with 18+ and opt-out, Dan Murphy's wordmark); chosen for the *Endeavour Group - DM* account or a `danmurphys.com.au` website. |
+| `src/utils/rplEngine.ts`, `src/data/amilTemplates.ts`, `shared/contracts/drafts.ts` | Two email themes added: `green` and `gold`. |
+| `src/components/WhatIfSimulator.tsx`, `src/components/JourneyCampaigns.tsx` | Use the account's business type; green header for Dan Murphy's template cards. |
+| `tests/unit/journeys.test.ts` | Expects the new pack for Endeavour and checks the 18+ wording and themes. |
+
+Dan Murphy's templates use the brand colours instead of photos: stock photos could not be verified in the build environment. Add approved images from Endeavour's own image library in the campaign builder.
+
+Display rule (platform side, no file change): the account button at the top right of Responsys is hidden inside the platform, because the platform has already chosen the client and account.

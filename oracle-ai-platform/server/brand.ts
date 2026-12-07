@@ -38,7 +38,11 @@ export const brandSchema = z
     template: z.string().max(60).optional(),
     displayName: z.string().trim().max(160).optional(),
     summary: z.string().trim().max(600).optional(),
-    sector: z.enum(["liquor_retail", "general"]).optional(),
+    sector: z.enum(["liquor_retail", "dental_health", "general"]).optional(),
+    accent: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #00adff")
+      .optional(),
     color: z
       .string()
       .regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #1c4220")

@@ -5092,7 +5092,7 @@ var EmailContentSchema = z11.object({
   appBanner: z11.boolean(),
   statsBand: z11.boolean(),
   legal: text(4e3),
-  theme: z11.enum(["purple", "cyan", "navy"])
+  theme: z11.enum(["purple", "cyan", "navy", "green", "gold"])
 }).strict();
 var PushContentSchema = z11.object({ title: text(200), body: text(500), link: text(120), button1: text(60), button2: text(60), imageUrl: text(2e3) }).strict();
 var DraftContentSchema = z11.object({
@@ -5240,7 +5240,7 @@ var ProgramSchema = z13.object({
 }).strict();
 var JourneySchema = z13.object({
   strategyKey: z13.enum(STRATEGY_KEYS),
-  business: z13.enum(["dental", "general"]),
+  business: z13.enum(["dental", "general", "liquor"]),
   name: z13.string().max(160),
   entry: z13.array(ConditionSchema).max(10),
   filters: z13.array(ConditionSchema).max(10),

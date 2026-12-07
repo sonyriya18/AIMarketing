@@ -149,6 +149,7 @@ export function BrandEditor({
           >
             <option value="general">General business</option>
             <option value="liquor_retail">Liquor retail</option>
+            <option value="dental_health">Dental health plans</option>
           </select>
         </Field>
       </div>
@@ -242,4 +243,44 @@ export function BrandEditor({
       <ErrorBox error={error} />
     </div>
   );
+}
+
+/** The current client's branding, available to every screen inside an application. */
+export const ClientContext = React.createContext<Brand | undefined>(undefined);
+export const useClientBrand = () => React.useContext(ClientContext) || {};
+
+/** Legal line every client email must carry, by sector (shown in the email footer). */
+export function sectorLegal(brand: Brand): string {
+  if (brand.sector === "liquor_retail")
+    return "Please enjoy responsibly. It is against the law to sell or supply alcohol to, or to obtain alcohol on behalf of, a person under the age of 18 years.";
+  if (brand.sector === "dental_health")
+    return "Plans, prices and benefits are subject to eligibility and waiting periods (carências); see full terms on the official website.";
+  return "";
+}
+
+/** A bundled or https logo as a data address, so it shows inside the sandboxed email preview. */
+export function useLogoData(url?: string) {
+  const [data, setData] = React.useState("");
+  React.useEffect(() => {
+    let live = true;
+    setData("");
+    if (!url) return;
+    fetch(url)
+      .then((r) => (r.ok ? r.blob() : Promise.reject()))
+      .then(
+        (b) =>
+          new Promise<string>((res, rej) => {
+            const fr = new FileReader();
+            fr.onload = () => res(String(fr.result));
+            fr.onerror = rej;
+            fr.readAsDataURL(b);
+          }),
+      )
+      .then((d) => live && setData(d))
+      .catch(() => live && setData(""));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return data;
 }
