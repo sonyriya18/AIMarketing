@@ -2,7 +2,7 @@
 // signed-in user's workspace, application entitlement and source grant.
 import express from "express";
 import { clientDocuments } from "./brand";
-import { clientExample, plainSampleNames } from "./examples-client";
+import { clientEvent, clientExample, plainSampleNames } from "./examples-client";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -386,13 +386,13 @@ export function registerData(api: express.Router, db: Database, cfg: Config) {
       );
       const defaults: Record<string, Record<string, unknown>> = {
         infinity: {
-          conversionEvent: "purchase",
+          conversionEvent: clientEvent(brand, "purchase"),
           funnelSteps: [
             "view_product",
             "add_to_cart",
             "checkout_start",
             "purchase",
-          ],
+          ].map((e) => clientEvent(brand, e)),
         },
         unity: { requiredFields: ["email", "country"] },
         eloqua: {},

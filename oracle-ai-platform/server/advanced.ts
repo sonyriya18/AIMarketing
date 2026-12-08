@@ -1139,7 +1139,28 @@ export function ruleFixes(
 ) {
   const l = label.toLowerCase();
   const out: string[] = [];
-  if (/cart|basket/.test(l))
+  // Careers (job applications) and plan contracting first, then shop-style steps.
+  if (/job/.test(l))
+    out.push(
+      "Show the role, location and key requirements at the top of each job listing, with a clear Apply button.",
+    );
+  else if (/submit/.test(l))
+    out.push(
+      "Confirm the application clearly and say what happens next and when.",
+    );
+  else if (/application/.test(l))
+    out.push(
+      "Keep the application form short, save progress and show how many steps remain.",
+    );
+  else if (/contract/.test(l))
+    out.push(
+      "Show the price, waiting periods and documents needed before payment, and save progress.",
+    );
+  else if (/plan/.test(l))
+    out.push(
+      "Compare plans side by side with price and coverage, and make choosing a plan the clearest action.",
+    );
+  else if (/cart|basket/.test(l))
     out.push(
       "Show delivery or collection options and costs on the cart page, before checkout.",
       "Keep the cart summary visible and make the checkout button the clearest action.",

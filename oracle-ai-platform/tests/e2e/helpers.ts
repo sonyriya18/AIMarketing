@@ -69,7 +69,12 @@ export const appCards = (page: Page) =>
   page.locator(".product-card h2").allTextContents();
 
 /** First entry to a client template: tick its applications, then save and continue. */
-export async function setUpTemplate(page: Page, label: string, apps: string[]) {
+export async function setUpTemplate(
+  page: Page,
+  label: string,
+  apps: string[],
+  until?: string,
+) {
   await expect(picker(page)).toBeVisible();
   await page.getByLabel("Account", { exact: true }).selectOption({ label });
   await expect(
@@ -77,6 +82,13 @@ export async function setUpTemplate(page: Page, label: string, apps: string[]) {
   ).toBeVisible();
   const box = page.getByRole("group", { name: "Applications" });
   for (const a of apps) await box.getByLabel(a, { exact: true }).check();
+  if (until) {
+    // A past end date is refused: the applications would never open.
+    await page.getByLabel("End date", { exact: true }).fill("2020-01-01");
+    await page.getByRole("button", { name: /Save and continue/ }).click();
+    await expect(page.getByText(/end date must be/)).toBeVisible();
+    await page.getByLabel("End date", { exact: true }).fill(until);
+  }
   await page.getByRole("button", { name: /Save and continue/ }).click();
   await expect(homeHeading(page)).toBeVisible();
 }

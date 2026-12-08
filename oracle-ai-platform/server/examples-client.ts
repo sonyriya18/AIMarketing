@@ -10,6 +10,8 @@ interface Pack {
   html: [string, string][];
   pages: Record<string, string>;
   tracking: Record<string, string>;
+  /** Website event names in the client's own terms (the counts stay the same). */
+  events: Record<string, string>;
   country: (c: string) => string;
   phone: [string, string][];
 }
@@ -76,6 +78,14 @@ const ENDEAVOUR: Pack = {
     add_to_cart: "Application started",
     checkout_start: "Application details completed",
     purchase: "Application submitted",
+  },
+  events: {
+    view_product: "view_job_listing",
+    add_to_cart: "start_application",
+    checkout_start: "complete_application_details",
+    purchase: "submit_application",
+    view_article: "view_news_article",
+    promo_banner_click: "careers_banner_click",
   },
   country: (c) => (c === "NZ" ? "NZ" : "AU"),
   phone: [["+155", "+614"]],
@@ -150,6 +160,14 @@ const AMIL: Pack = {
     checkout_start: "Online contracting started",
     purchase: "Plan contracted (payment confirmed)",
   },
+  events: {
+    view_product: "view_dental_plan",
+    add_to_cart: "choose_plan",
+    checkout_start: "start_online_contracting",
+    purchase: "contract_plan",
+    view_article: "view_dental_health_article",
+    promo_banner_click: "plan_banner_click",
+  },
   country: () => "BR",
   phone: [
     ["+614", "+55119"],
@@ -163,6 +181,11 @@ const PACKS: Record<string, Pack> = {
 };
 
 /** The synthetic example for an app, in the client's terms (unchanged for other clients). */
+/** A sample website event in the client's own terms (unchanged when there is no client pack). */
+export function clientEvent(brand: Brand, name: string) {
+  return PACKS[brand.template || ""]?.events[name] || name;
+}
+
 export function clientExample(
   records: Rec[],
   brand: Brand,
@@ -184,6 +207,13 @@ export function clientExample(
     if ("firstPageUrl" in r) r.firstPageUrl = page(r.firstPageUrl);
     if (r.type === "tracking_spec" && p.tracking[r.id])
       r.description = p.tracking[r.id];
+    if (r.type === "tracking_spec" && p.events[r.id]) r.id = p.events[r.id];
+    if (r.type === "event" && p.events[r.event]) r.event = p.events[r.event];
+    if (typeof r.conversionDefinition === "string")
+      r.conversionDefinition = r.conversionDefinition.replace(
+        /\bpurchase\b/,
+        p.events.purchase,
+      );
     if (r.type === "profile") {
       if (r.country) r.country = p.country(r.country);
       if (typeof r.phone === "string")

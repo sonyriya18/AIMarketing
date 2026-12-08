@@ -3146,6 +3146,8 @@ button.link.small {
 .app-choice { border-top: 1px solid #eee3d8; margin-top: 16px; padding-top: 14px; }
 .app-choice h2 { font-size: 16px; margin: 0 0 4px; }
 .app-choice > p { font-size: 13px; margin: 0 0 10px; }
+.app-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0 0 4px; }
+.app-dates input { width: 100%; }
 .app-choice-grid { border: 0; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 .app-option { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1.5px solid #e6dfd6; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .app-option:hover { border-color: color-mix(in srgb, var(--app) 45%, #fff); }

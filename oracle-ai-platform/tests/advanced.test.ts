@@ -244,6 +244,37 @@ describe("Infinity journey what-if", () => {
       "purchase",
     ]);
   });
+  it("uses each client's own website events in its sample, with the same counts", () => {
+    const eg = clientExample(all, endeavour, "AUD") as any[];
+    const o = A.journeyOptions({ policy: {} } as any, eg);
+    expect(o.conversionEvent).toBe("submit_application");
+    expect(o.suggested).toEqual([
+      "view_job_listing",
+      "start_application",
+      "complete_application_details",
+      "submit_application",
+    ]);
+    const am = A.journeyOptions(
+      { policy: {} } as any,
+      clientExample(all, amil, "BRL") as any[],
+    );
+    expect(am.suggested).toEqual([
+      "view_dental_plan",
+      "choose_plan",
+      "start_online_contracting",
+      "contract_plan",
+    ]);
+    const count = (rs: any[], e: string) =>
+      rs.filter((r) => r.type === "event" && r.event === e).length;
+    expect(count(eg, "submit_application")).toBe(count(all, "purchase"));
+    expect(
+      eg.some((r: any) => /cart|checkout|purchase|product/.test(r.event || "")),
+    ).toBe(false);
+    // Rule-based fixes speak about job applications and plans, not shopping carts.
+    expect(A.ruleFixes("start application")[0]).toMatch(/application form/);
+    expect(A.ruleFixes("view job listing")[0]).toMatch(/job listing/);
+    expect(A.ruleFixes("choose plan")[0]).toMatch(/plans side by side/);
+  });
   it("projects conversions when a step improves and keeps measured numbers unchanged", () => {
     const f = A.journeyFunnel(all, opts.suggested);
     const base = A.journeyWhatIf(f, {});

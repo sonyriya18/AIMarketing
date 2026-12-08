@@ -82,15 +82,31 @@ export function AppBadges({ apps }: { apps: ProductId[] }) {
 }
 
 /** First-time choice: which applications this account uses (at least one). */
+export type Dates = { from: string; until: string };
+
+/** Optional subscription dates for the ticked applications (YYYY-MM-DD, UTC); empty = open. */
+export function datesProblem(d: Dates, today = new Date().toISOString().slice(0, 10)) {
+  if (d.from && d.until && d.until <= d.from)
+    return "The end date must be after the start date";
+  if (d.until && d.until <= today)
+    return "The end date must be in the future, or the applications would never open";
+  return null;
+}
+
 function AppChoice({
   name,
   value,
   onChange,
+  dates,
+  onDates,
 }: {
   name: string;
   value: ProductId[];
   onChange: (apps: ProductId[]) => void;
+  dates: Dates;
+  onDates: (d: Dates) => void;
 }) {
+  const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="app-choice">
       <h2>Which applications does {name} use?</h2>
@@ -128,6 +144,32 @@ function AppChoice({
           );
         })}
       </fieldset>
+      <div className="app-dates">
+        <Field label="Start date (optional)">
+          <input
+            type="date"
+            aria-label="Start date"
+            value={dates.from}
+            onChange={(e) => onDates({ ...dates, from: e.target.value })}
+          />
+        </Field>
+        <Field label="End date (optional)">
+          <input
+            type="date"
+            aria-label="End date"
+            value={dates.until}
+            min={dates.from || undefined}
+            onChange={(e) => onDates({ ...dates, until: e.target.value })}
+          />
+        </Field>
+      </div>
+      <p className="muted small">
+        {dates.from && dates.from > today
+          ? `The applications open on ${dates.from}. Until then the account has no applications.`
+          : "Leave both empty to start now with no end date."}{" "}
+        The dates apply to every ticked application (UTC) and can be changed
+        per application later in Client companies and subscriptions.
+      </p>
     </div>
   );
 }
@@ -155,6 +197,7 @@ export function AccountPicker({
   });
   // The applications ticked for a new account (template or "Other account").
   const [apps, setApps] = useState<ProductId[]>([]);
+  const [dates, setDates] = useState<Dates>({ from: "", until: "" });
   useEffect(() => {
     if (session.provider)
       api<{ companies: Company[] }>("/provider/companies")
@@ -211,7 +254,16 @@ export function AccountPicker({
     throw Error("Could not create the account");
   };
   const allTools = (apps: ProductId[]) =>
-    PRODUCT_IDS.map((app) => ({ app, enabled: apps.includes(app) }));
+    PRODUCT_IDS.map((app) =>
+      apps.includes(app)
+        ? {
+            app,
+            enabled: true,
+            startsAt: dates.from || null,
+            endsAt: dates.until || null,
+          }
+        : { app, enabled: false },
+    );
 
   const proceed = async () => {
     setBusy(true);
@@ -220,6 +272,8 @@ export function AccountPicker({
       let id = workspace?.id;
       if (choosing && !apps.length)
         throw Error("Choose at least one application");
+      const problem = choosing ? datesProblem(dates) : null;
+      if (problem) throw Error(problem);
       if (template) {
         if (existing) {
           // The client exists already: join it as an administrator.
@@ -292,6 +346,7 @@ export function AccountPicker({
             onChange={(e) => {
               setSelected(e.target.value);
               setApps([]);
+              setDates({ from: "", until: "" });
               setError(null);
             }}
           >
@@ -423,6 +478,11 @@ export function AccountPicker({
             value={apps}
             onChange={(v) => {
               setApps(v);
+              setError(null);
+            }}
+            dates={dates}
+            onDates={(d) => {
+              setDates(d);
               setError(null);
             }}
           />

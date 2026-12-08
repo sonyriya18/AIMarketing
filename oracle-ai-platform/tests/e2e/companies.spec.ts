@@ -71,11 +71,29 @@ test("a client template brings the logo, rules and documentation links", async (
   await signIn(page, "consultant@example.test");
   // Amil Dental is offered on the account picker as a ready client template. The first time,
   // the person ticks the applications it uses; only those open for the account.
-  await setUpTemplate(page, "Amil Dental", [
-    "Oracle Eloqua",
-    "Oracle Infinity",
-  ]);
+  await setUpTemplate(
+    page,
+    "Amil Dental",
+    ["Oracle Eloqua", "Oracle Infinity"],
+    "2099-12-31",
+  );
   expect(await appCards(page)).toEqual(["Oracle Eloqua", "Oracle Infinity"]);
+  // The optional end date is saved on each ticked application, not on the others.
+  const { companies } = await (
+    await page.request.get("/api/provider/companies")
+  ).json();
+  const amil = companies.find(
+    (c: { member: boolean; brand?: { template?: string } }) =>
+      c.member && c.brand?.template === "amil-dental",
+  );
+  const ends = Object.fromEntries(
+    amil.tools.map((t: { app: string; endsAt: string | null }) => [
+      t.app,
+      t.endsAt?.slice(0, 10) ?? null,
+    ]),
+  );
+  expect(ends).toMatchObject({ eloqua: "2099-12-31", infinity: "2099-12-31" });
+  expect(ends.responsys ?? null).toBeNull();
   // The top bar shows only the Oracle mark; the client's logo sits next to the greeting.
   const header = page.getByRole("button", { name: "Company home" });
   await expect(header.getByRole("img")).toHaveCount(1);
