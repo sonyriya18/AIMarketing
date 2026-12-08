@@ -528,6 +528,11 @@ function assess(
   const clean = mRows.filter((r) => !bad.has(text(r.campaignId)));
   const portfolio = stats("portfolio", clean, fromBounces, false);
   const hasAgg = clean.length > 0;
+  // When the dates leave no campaign results, say so instead of asking for missing fields.
+  const needs = (why: string) =>
+    !hasAgg && excluded
+      ? "No campaign results fall fully inside the selected period"
+      : why;
   a.metric({
     id: "total_sends",
     label: "Total sends",
@@ -537,7 +542,9 @@ function assess(
     rows: clean,
     reason: hasAgg
       ? "Some rows lack totalSends"
-      : "Upload campaign_metrics rows",
+      : excluded
+        ? "No campaign results fall fully inside the selected period"
+        : "Upload campaign_metrics rows",
     grain: "message",
     basis: "total",
   });
@@ -566,7 +573,7 @@ function assess(
     unit: "percent",
     formula: "Σ(hard + soft bouncebacks) / Σ totalSends × 100",
     rows: clean,
-    reason: "Needs totalSends, hardBounces and softBounces on every row",
+    reason: needs("Needs totalSends, hardBounces and softBounces on every row"),
     grain: "message",
     basis: "derived",
   });
@@ -577,7 +584,7 @@ function assess(
     unit: "percent",
     formula: "Σ uniqueOpens / delivered × 100",
     rows: clean,
-    reason: "Needs uniqueOpens and delivered",
+    reason: needs("Needs uniqueOpens and delivered"),
     grain: "recipient / message",
     basis: "derived",
     state: portfolio.openBasisRaw ? "partial" : "observed",
@@ -589,7 +596,7 @@ function assess(
     unit: "percent",
     formula: "Σ uniqueClicks / delivered × 100",
     rows: clean,
-    reason: "Needs uniqueClicks and delivered",
+    reason: needs("Needs uniqueClicks and delivered"),
     grain: "recipient / message",
     basis: "derived",
   });
@@ -600,7 +607,7 @@ function assess(
     unit: "percent",
     formula: "Σ uniqueClicks / Σ uniqueOpens × 100",
     rows: clean,
-    reason: "Needs uniqueClicks and uniqueOpens",
+    reason: needs("Needs uniqueClicks and uniqueOpens"),
     grain: "recipient",
     basis: "derived",
     state: portfolio.openBasisRaw ? "partial" : "observed",
@@ -612,7 +619,7 @@ function assess(
     unit: "percent",
     formula: "Σ unsubscribes / delivered × 100",
     rows: clean,
-    reason: "Needs unsubscribes and delivered",
+    reason: needs("Needs unsubscribes and delivered"),
     grain: "recipient / message",
     basis: "derived",
   });

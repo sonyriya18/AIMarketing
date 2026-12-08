@@ -7,7 +7,7 @@ Responsys is the 4th tool in the platform. It is your Responsys application (wit
 
 No Responsys code is changed. Only Responsys's local settings file (`.env.local`) is switched from its own email sign-in to "sign in with the platform". A backup is kept.
 
-> **Current release (Windows package).** The `responsys/` folder is now the supplied Responsys Windows release (`AIMarketing-Claude-Upload.zip` with `AIMarketing-Dependencies-Part01`–`Part07`), unchanged except for the Endeavour Group content pack described under *Changes to the supplied Responsys* (`node preservation/verify-responsys.mjs` checks 186 files against the current baseline; the supplied release's fingerprints are kept in `preservation/RESPONSYS_SUPPLIED_BASELINE.json`). It brings its own Node.js 24 (`responsys\runtime\node`) and PostgreSQL 16 (`responsys\runtime\pgsql`). `1-SETUP.cmd` runs its own `Setup.ps1` once to create its private database in `responsys\.local`. When the platform starts, it starts that database and runs Responsys the same way its `Start.ps1` does (`server/index.ts` with the prebuilt screens), with the platform's sign-in and ChatGPT settings passed in as environment variables. Nothing needs to be installed on the PC. See `START-HERE-WINDOWS.md`.
+> **Current release (Windows package).** The `responsys/` folder is now the supplied Responsys Windows release (`AIMarketing-Claude-Upload.zip` with `AIMarketing-Dependencies-Part01`–`Part07`), unchanged except for the Endeavour Group content pack and the Other-account and Period changes described under *Changes to the supplied Responsys* (`node preservation/verify-responsys.mjs` checks 186 files against the current baseline; the supplied release's fingerprints are kept in `preservation/RESPONSYS_SUPPLIED_BASELINE.json`). It brings its own Node.js 24 (`responsys\runtime\node`) and PostgreSQL 16 (`responsys\runtime\pgsql`). `1-SETUP.cmd` runs its own `Setup.ps1` once to create its private database in `responsys\.local`. When the platform starts, it starts that database and runs Responsys the same way its `Start.ps1` does (`server/index.ts` with the prebuilt screens), with the platform's sign-in and ChatGPT settings passed in as environment variables. Nothing needs to be installed on the PC. See `START-HERE-WINDOWS.md`.
 
 ## Easiest: one port (3006), one login
 Set `RESPONSYS_DIR=<your Responsys folder>` in the platform's `.env`, then run `npm run dev`. The platform:
@@ -111,5 +111,20 @@ Requested: campaign content must follow the client, as it already did for Amil. 
 Platform side: the Endeavour Group client template now names the Responsys account *Endeavour Group*. A company linked earlier to *Endeavour Group - DM* has that account renamed once (same account, so its uploads, drafts and scenarios stay), and its website set to endeavourgroup.com.au.
 
 Endeavour Group templates use the brand colours instead of photos: stock photos could not be verified in the build environment. Add approved images from Endeavour's own image library in the campaign builder.
+
+### Other accounts and the Period dates (2026-12-08, at the user's request)
+
+Requested: an account added as *Other account* (for example Suncorp) must get content in its own name, and the dates must visibly change. Amil and Endeavour Group content is unchanged.
+
+| File | Change |
+|---|---|
+| `shared/scenario/journeys.ts` | `journeyFor` takes the account name; general journeys use it in names and subjects (e.g. "Discover What Suncorp Offers"). Without a name the supplied wording is kept. |
+| `src/content/journeyTemplates.ts` | General drafts: the account name as eyebrow, intro and bullets pointing to the account's own website, account name in the legal line. |
+| `src/content/packs.ts` | General accounts get the starter pack with these named drafts (same template ids, so saved journeys still load). |
+| `src/components/WhatIfSimulator.tsx` | Passes the account name to the journey. |
+| `src/App.tsx`, `src/components/Header.tsx` | With a preset period (Last 60 days, ...) the From/To boxes show the dates the report really covers, instead of the whole file's dates. |
+| `tests/unit/journeys.test.ts` | Expects the named general journeys. |
+
+Platform side: the platform reads the official website of an *Other account* for its logo, which is shown in the Responsys header like the Endeavour Group logo.
 
 Display rule (platform side, no file change): the account button at the top right of Responsys is hidden inside the platform, because the platform has already chosen the client and account.

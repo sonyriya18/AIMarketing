@@ -165,7 +165,22 @@ export function packFor(account: Account): ContentPack {
   let officialEndeavour = false;
   try { officialEndeavour = /^(www\.)?(endeavourgroup\.com\.au|danmurphys\.com\.au)$/.test(new URL(businessWebsite(account) || '').hostname); } catch { /* Unknown business needs its own brand settings. */ }
   const key = configuredBusiness(account.name)?.key;
-  return key === 'endeavour_group' || key === 'endeavour_dm' || officialEndeavour ? PACKS.endeavour_business : PACKS.starter;
+  return key === 'endeavour_group' || key === 'endeavour_dm' || officialEndeavour ? PACKS.endeavour_business : starterFor(account);
+}
+
+// Other businesses: the starter pack with journey drafts in the account's own name and website.
+const starterCache = new Map<string, ContentPack>();
+function starterFor(account: Account): ContentPack {
+  let host: string | undefined;
+  try { host = new URL(businessWebsite(account) || '').hostname; } catch { /* no website yet */ }
+  const cacheKey = `${account.name}|${host || ''}`;
+  let pack = starterCache.get(cacheKey);
+  if (!pack) {
+    pack = { ...PACKS.starter, templates: [...STARTER_TEMPLATES, ...journeyEmailTemplates('general', { name: account.name, host })] };
+    if (starterCache.size > 20) starterCache.clear();
+    starterCache.set(cacheKey, pack);
+  }
+  return pack;
 }
 
 export function rankPackTemplates(pack: ContentPack, ch: TemplateChannel, topic: CampaignTopic): AmilTemplate[] {

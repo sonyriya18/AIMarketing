@@ -419,9 +419,8 @@ export function funnel(
 
 function reportMode(a: Assessment) {
   const manifests = a.rows("report_manifest");
-  const rows = a
-    .rows("report_row")
-    .filter((r) => !present(r.date) || a.inPeriod(r, "date"));
+  const allRows = a.rows("report_row");
+  const rows = allRows.filter((r) => !present(r.date) || a.inPeriod(r, "date"));
   if (!rows.length) {
     a.metric({
       id: "report_sessions",
@@ -429,7 +428,9 @@ function reportMode(a: Assessment) {
       value: null,
       unit: "count",
       formula: "Σ sessions from report rows",
-      reason: "Upload saved-report rows with a report manifest",
+      reason: allRows.length
+        ? "No saved-report rows in the selected period"
+        : "Upload saved-report rows with a report manifest",
     });
     return;
   }
@@ -570,7 +571,9 @@ function eventMode(a: Assessment) {
       value: null,
       unit: "count",
       formula: "Distinct sessionId",
-      reason: "Upload event records",
+      reason: all.length
+        ? "No website events in the selected period"
+        : "Upload event records",
     });
     return;
   }

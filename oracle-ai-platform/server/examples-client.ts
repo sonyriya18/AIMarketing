@@ -180,10 +180,144 @@ const PACKS: Record<string, Pack> = {
   "amil-dental": AMIL,
 };
 
-/** The synthetic example for an app, in the client's terms (unchanged for other clients). */
+// Country and mobile prefix for an "Other account", from its timezone.
+const PLACES: [RegExp, string, string][] = [
+  [/^Australia\//, "AU", "+614"],
+  [/^Pacific\/Auckland/, "NZ", "+6421"],
+  [/^America\/Sao_Paulo/, "BR", "+55119"],
+  [/^Europe\/London/, "GB", "+447"],
+  [/^Asia\/(Kolkata|Calcutta)/, "IN", "+919"],
+  [/^Asia\/Singapore/, "SG", "+658"],
+  [/^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix)/, "US", "+1555"],
+];
+
+// Sample page paths, in the order they take the website's own pages, and the neutral paths used
+// when the website has fewer pages.
+const PAGE_SLOTS: [string, string][] = [
+  ["/products/trail-tent-2p", "/products/featured-1"],
+  ["/products/trail-tent-4p", "/products/featured-2"],
+  ["/products/alpine-boot", "/products/featured-3"],
+  ["/category/tents", "/products"],
+  ["/category/boots", "/services"],
+  ["/sale", "/offers"],
+  ["/stores", "/contact"],
+  ["/size-guide", "/help"],
+  ["/blog/packing-list", "/news/latest"],
+  ["/product", "/products/overview"],
+  ["/pricing", "/pricing"],
+  ["/webinar", "/events"],
+  ["/blog/q4-trends", "/news"],
+];
+
+/**
+ * The sample pack for an account added as "Other account": its own name, website pages, colour,
+ * description and country, read from what was entered and from its official website.
+ */
+export function accountPack(brand: Brand): Pack {
+  const n = brand.displayName || "Your business";
+  const site = brand.website || brand.responsysWebsite || "";
+  let host = "";
+  try {
+    host = site ? new URL(site).hostname.replace(/^www\./, "") : "";
+  } catch {
+    /* keep it empty */
+  }
+  const own = (brand.links || [])
+    .slice(1)
+    .map((l) => {
+      try {
+        const u = new URL(l.url);
+        return { label: l.label, path: u.pathname.replace(/\/$/, "") || "/" };
+      } catch {
+        return null;
+      }
+    })
+    .filter((x): x is { label: string; path: string } => !!x && x.path !== "/");
+  const used = new Set<string>();
+  const pages: Record<string, string> = { "/home": "/", "/": "/" };
+  PAGE_SLOTS.forEach(([sample, neutral], i) => {
+    const mine = own[i]?.path;
+    const path = mine && !used.has(mine) ? mine : neutral;
+    used.add(path);
+    pages[sample] = path;
+  });
+  const offer = own[0]?.label || "new product";
+  const contact =
+    (brand.links || []).find((l) => /contact|help|support/i.test(l.label))?.url ||
+    site ||
+    "https://www.example.com/contact";
+  const news =
+    (brand.links || []).find((l) => /news|media|blog|offer|deal/i.test(l.label))?.url ||
+    site ||
+    "https://www.example.com/";
+  const about =
+    brand.summary?.replace(/\s+/g, " ").trim().slice(0, 220) ||
+    `See what is new at ${n} on the official website.`;
+  // Website text goes into sample email HTML: escape it.
+  const esc = (v: string) =>
+    v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const city = (brand.timezone || "").split("/").pop()?.replace(/_/g, " ") || "";
+  const place = PLACES.find(([re]) => re.test(brand.timezone || ""));
+  return {
+    names: {
+      "C-101": `${n} customer webinar invitation`,
+      "C-102": `${n} product and service update`,
+      "C-103": "New customer welcome nurture",
+      "C-104": `${n} monthly newsletter`,
+      "C-105": `${offer} campaign launch`,
+      "C-106": "Win back lapsed customers",
+      "E-201": `${n} webinar invite email`,
+      "E-202": `${n} update email`,
+      "F-301": "Webinar registration form",
+      "EV-1": `${n} customer webinar`,
+      "EV-2": city && !/^UTC$/i.test(city) ? `Customer roadshow ${city}` : "Customer roadshow",
+      "EV-3": "Year-end customer webinar",
+      "D-1": `${n} email`,
+      "D-2": `${n} SMS`,
+      "SEG-A": `${n} newsletter subscribers`,
+      "SEG-B": "Lapsed customers to re-engage",
+      "SEG-C": "Customer contacts, partial export",
+      "SEG-D": `${n} SMS reminder audience`,
+      "R-1": `${host || n} daily sessions by device`,
+    },
+    subjects: { "E-201": `Join the ${n} customer webinar` },
+    html: [
+      ["Join our live product webinar", esc(`Join the ${n} customer webinar`)],
+      [
+        "In 45 minutes our team shows how to plan, launch and measure a campaign end to end, with time for your questions.",
+        esc(`In 45 minutes the ${n} team shares what is new and how to get the most from it, with time for your questions.`),
+      ],
+      ["http://example.test/register", esc(contact)],
+      ["What is new this month", esc(`What is new at ${n} this month`)],
+      [
+        "Three improvements that save your team time: faster reports, simpler sharing and a new mobile view.",
+        esc(about),
+      ],
+      ["https://example.test/news", esc(news)],
+      ...(brand.color ? ([["#c74634", brand.color]] as [string, string][]) : []),
+    ],
+    pages,
+    tracking: {
+      view_product: "Product or service page viewed",
+      add_to_cart: "Product or plan chosen",
+      checkout_start: "Checkout or application started",
+      purchase: "Purchase or sign-up confirmed",
+    },
+    events: {},
+    country: (c) => place?.[1] || c,
+    phone: place ? [["+155", place[2]], ["+614", place[2]]] : [],
+  };
+}
+
+/** The client's pack: a template pack, or one made from an "Other account"'s own details. */
+function packFor(brand: Brand): Pack | undefined {
+  if (brand.template) return PACKS[brand.template];
+  return brand.displayName ? accountPack(brand) : undefined;
+}
+
 /** A sample website event in the client's own terms (unchanged when there is no client pack). */
 export function clientEvent(brand: Brand, name: string) {
-  return PACKS[brand.template || ""]?.events[name] || name;
+  return packFor(brand)?.events[name] || name;
 }
 
 export function clientExample(
@@ -191,7 +325,7 @@ export function clientExample(
   brand: Brand,
   currency: string,
 ): Rec[] {
-  const p = PACKS[brand.template || ""];
+  const p = packFor(brand);
   if (!p) return records;
   const page = (v: unknown) =>
     typeof v === "string" && p.pages[v] ? p.pages[v] : v;
@@ -209,7 +343,7 @@ export function clientExample(
       r.description = p.tracking[r.id];
     if (r.type === "tracking_spec" && p.events[r.id]) r.id = p.events[r.id];
     if (r.type === "event" && p.events[r.event]) r.event = p.events[r.event];
-    if (typeof r.conversionDefinition === "string")
+    if (typeof r.conversionDefinition === "string" && p.events.purchase)
       r.conversionDefinition = r.conversionDefinition.replace(
         /\bpurchase\b/,
         p.events.purchase,

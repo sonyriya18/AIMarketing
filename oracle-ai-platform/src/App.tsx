@@ -640,6 +640,12 @@ function Application({
               >
                 <Info size={15} />
               </span>
+              {app === "unity" && (
+                <small className="period-note">
+                  Unity shows the current state of profiles, consent and jobs, so these numbers
+                  do not change with the dates.
+                </small>
+              )}
             </div>
           )}
         </div>

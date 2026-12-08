@@ -255,7 +255,7 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
   const base = useMemo(() => baseCampaign ? baselineFrom(baseCampaign.name, baseCampaign.campaignId, baseCampaign.metrics, channelOf(baseCampaign.channel)) : accountBase, [baseCampaign, accountBase]);
 
   const pack = packFor(account);
-  const journeyDefinition = useMemo(() => journeyFor(strategyKey, businessOf(pack)), [strategyKey, pack.id]);
+  const journeyDefinition = useMemo(() => journeyFor(strategyKey, businessOf(pack), account.name), [strategyKey, pack.id, account.name]);
   const flow = useMemo(() => buildStrategyFlow(journeyDefinition, strategy.name), [strategy.name, journeyDefinition]);
   const journey = useMemo(() => journeyForFlow(journeyDefinition, flow), [journeyDefinition, flow]);
   const [campaignId, setCampaignId] = useState<string | null>(null);

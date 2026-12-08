@@ -1227,9 +1227,10 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
   const logo = kit.logo
     ? `<img src="${esc(kit.logo)}" alt="${esc(t.label)}" style="height:36px;width:auto;display:inline-block;vertical-align:middle">`
     : `<span style="font-family:${head};font-size:24px;color:${t.bandInk}">${esc(t.label)}</span>`;
-  const band = `<div style="background:${t.band};padding:18px 24px;text-align:center">${home ? `<a href="${esc(safeUrl(home))}">${logo}</a>` : logo}</div>`;
+  const light = /^#fff(fff)?$/i.test(t.band);
+  const band = `<div style="background:${t.band};padding:18px 24px;text-align:center${light ? `;border-bottom:${t.nav?.length ? "1px solid #e6e6e6" : `3px solid ${t.button}`}` : ""}">${home ? `<a href="${esc(safeUrl(home))}">${logo}</a>` : logo}</div>`;
   const nav = t.nav?.length
-    ? `<div style="background:${t.band};border-top:1px solid rgba(255,255,255,.18);padding:9px 12px;text-align:center;font-family:${SANS};font-size:13px">${t.nav
+    ? `<div style="background:${t.band};border-top:1px solid rgba(255,255,255,.18);${light ? `border-bottom:3px solid ${t.button};` : ""}padding:9px 12px;text-align:center;font-family:${SANS};font-size:13px">${t.nav
         .filter((n) => url(n.key))
         .map(
           (n) =>

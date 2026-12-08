@@ -43,9 +43,12 @@ const LIQUOR_COPY: Record<StrategyKey, [string, string]> = {
 const LIQUOR_LEGAL = 'You are receiving Endeavour Group communications according to your communication preferences. You can update your preferences or unsubscribe at any time. Endeavour Group supports the responsible service of alcohol. It is against the law to sell or supply alcohol to, or to obtain alcohol on behalf of, a person under the age of 18 years.';
 
 /** Campaign-scoped drafts: distinct initial/follow-up copy, with no borrowed prices or benefit claims. */
-export function journeyEmailTemplates(business: 'dental' | 'general' | 'liquor'): AmilTemplate[] {
+export function journeyEmailTemplates(business: 'dental' | 'general' | 'liquor', account?: { name: string; host?: string }): AmilTemplate[] {
+  // General accounts: copy in the account's own name, pointing to its own official website.
+  const n = business === 'general' ? account?.name?.trim() : undefined;
+  const site = account?.host || 'our official website';
   return STRATEGY_KEYS.flatMap((key) => {
-    const journey = journeyFor(key, business);
+    const journey = journeyFor(key, business, n);
     return journey.campaigns.flatMap((campaign) => ['story', 'guide'].map((layout): AmilTemplate => {
       const follow = campaign.role === 'follow_up';
       const guide = layout === 'guide';
@@ -54,11 +57,11 @@ export function journeyEmailTemplates(business: 'dental' | 'general' | 'liquor')
       const email: EmailContent = {
         subject: `${guide ? 'Your guide: ' : ''}${campaign.subject}`,
         preheader: dental ? DENTAL_COPY[key][follow ? 1 : 0] : liquor ? LIQUOR_COPY[key][follow ? 1 : 0] : campaign.purpose,
-        eyebrow: dental ? 'AMIL DENTAL' : liquor ? 'ENDEAVOUR GROUP' : 'YOUR NEXT STEP', headline: campaign.name,
+        eyebrow: dental ? 'AMIL DENTAL' : liquor ? 'ENDEAVOUR GROUP' : n ? n.toUpperCase().slice(0, 40) : 'YOUR NEXT STEP', headline: campaign.name,
         heroSub: dental ? (follow ? 'Helpful information for your next step.' : 'Explore the official Amil Dental information.') : liquor ? (follow ? 'A helpful guide for your next step.' : 'Read more on endeavourgroup.com.au.') : campaign.purpose,
         heroImage: dental && !guide ? (key === 'welcome' || key === 'retention' ? AMIL_IMAGES.smile.url : AMIL_IMAGES.care.url) : '',
         trustBar: false, greeting: true,
-        intro: dental ? DENTAL_COPY[key][follow ? 1 : 0] : liquor ? LIQUOR_COPY[key][follow ? 1 : 0] : follow ? 'Here is a helpful guide to the information we shared. Explore the official information at your own pace.' : 'Explore the information that is relevant to you and choose your next step using our official website.',
+        intro: dental ? DENTAL_COPY[key][follow ? 1 : 0] : liquor ? LIQUOR_COPY[key][follow ? 1 : 0] : n ? (follow ? `Here is a helpful guide to the ${n} information we shared. Explore it at your own pace on ${site}.` : `Explore what ${n} offers and choose your next step on ${site}.`) : follow ? 'Here is a helpful guide to the information we shared. Explore the official information at your own pace.' : 'Explore the information that is relevant to you and choose your next step using our official website.',
         bulletsTitle: guide ? 'A simple guide' : '',
         bullets: guide ? dental
           ? key === 'hygiene' || key === 'retention' ? ['Review the communications you want to receive', 'Choose useful information and support resources', 'Update your communication preferences']
@@ -67,18 +70,18 @@ export function journeyEmailTemplates(business: 'dental' | 'general' | 'liquor')
           : liquor ? key === 'hygiene' || key === 'retention' ? ['Choose the updates you want to receive', 'Read our responsibility and sustainability commitments', 'Update your communication preferences']
             : key === 'welcome' ? ['Read about Endeavour Group and our purpose', 'Explore our retail and hotel brands', 'Follow the latest news on endeavourgroup.com.au']
               : ['Read the latest Endeavour Group news', 'Explore our brands on the official website', 'Choose the updates you want to receive']
-          : ['Review the official information', 'Choose the option that is relevant to you', 'Use the official website for your next step'] : [],
+          : n ? [`Review the official ${n} information`, 'Choose the option that is relevant to you', `Use ${site} for your next step`] : ['Review the official information', 'Choose the option that is relevant to you', 'Use the official website for your next step'] : [],
         highlightType: 'none', highlightLabel: '', highlightValue: '', highlightNote: '',
         ctaText: campaign.cta, ctaLink: campaign.link,
         cta2Text: '', cta2Link: '', secondaryText: '', appBanner: false, statsBand: false,
-        legal: liquor ? LIQUOR_LEGAL : dental ? 'You are receiving Amil Dental communications according to your communication preferences. You can update your preferences or unsubscribe at any time.' : 'You are receiving this message according to your communication preferences. You can update your preferences or unsubscribe at any time.',
+        legal: liquor ? LIQUOR_LEGAL : dental ? 'You are receiving Amil Dental communications according to your communication preferences. You can update your preferences or unsubscribe at any time.' : `You are receiving ${n ? `${n} ` : ''}messages according to your communication preferences. You can update your preferences or unsubscribe at any time.`,
         theme: dental ? (guide ? 'cyan' : 'purple') : liquor ? (guide ? 'gold' : 'green') : 'navy',
       };
       return {
         id: `JB-${business.toUpperCase()}-${key.toUpperCase()}-${campaign.role.toUpperCase()}-${layout.toUpperCase()}`,
         name: `${campaign.name} · ${guide ? 'Practical guide' : 'Brand story'}`,
         channel: 'Email', topic: TOPICS[key], journeyCampaignId: campaign.id,
-        source: dental ? 'Amil Dental business draft · customer-inspired layout; review official links and current copy' : liquor ? 'Endeavour Group business draft · corporate update for opted-in, age-verified subscribers; links to endeavourgroup.com.au; review before use' : 'Account-branded journey draft',
+        source: dental ? 'Amil Dental business draft · customer-inspired layout; review official links and current copy' : liquor ? 'Endeavour Group business draft · corporate update for opted-in, age-verified subscribers; links to endeavourgroup.com.au; review before use' : n ? `${n} journey draft · built from the account name and ${site}; review links and copy before use` : 'Account-branded journey draft',
         bestFor: `${follow ? 'Follow-up email' : 'Initial email'} · ${guide ? 'Checklist and next steps' : 'One clear call to action'}`,
         openLift: 0, clickLift: 0, convLift: 0, email,
       };

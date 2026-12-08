@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {
   Building2,
   ClipboardList,
+  Globe,
   PlugZap,
   Save,
   UserPlus,
@@ -291,6 +292,24 @@ function CompanyRow({
         <Button onClick={() => setBranding(!branding)}>
           {branding ? "Close branding" : "Branding & links"}
         </Button>
+        {!c.brand?.template && (c.brand?.website || c.brand?.responsysWebsite) && (
+          <Button
+            busy={busy === "website"}
+            onClick={() =>
+              run("website", async () => {
+                const r = await api<{ ok: boolean; message: string }>(
+                  `/provider/companies/${c.id}/read-website`,
+                  {},
+                );
+                if (!r.ok) throw Error(r.message);
+                setSaved(r.message);
+                await onChanged();
+              })
+            }
+          >
+            <Globe size={16} /> Read website again
+          </Button>
+        )}
         {c.member ? (
           <Button onClick={() => run("open", () => onOpen(c.id))}>
             Open company

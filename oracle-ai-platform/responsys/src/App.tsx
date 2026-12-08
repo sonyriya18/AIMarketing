@@ -487,6 +487,7 @@ function Shell({ session, account, onChooseAccount }: { session: Session; accoun
         datasets={datasets.data ?? []}
         campaigns={campaigns}
         coverage={coverage}
+        shownPeriod={overview.data?.period && 'startDate' in overview.data.period ? { start: (overview.data.period as { startDate: string }).startDate, endInclusive: (overview.data.period as { endDateInclusive: string }).endDateInclusive } : null}
         isLoading={overview.isFetching || campaignReport.isFetching}
         chatCampaignsAvailable={!isWindow && campaigns.length > 0}
         onRefreshData={refresh}

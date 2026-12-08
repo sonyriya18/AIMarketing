@@ -65,10 +65,28 @@ const GENERAL: Record<StrategyKey, [string, string, string, string]> = {
   winback: ['Explore What Is Available Today', 'A Guide to Returning', 'Invite verified former customers with current consent to revisit the offering.', 'Offer a useful guide to eligible contacts who have not converted.'],
 };
 
-export function journeyFor(strategyKey: StrategyKey, business: 'dental' | 'general' | 'liquor'): JourneyPlan {
+/** General accounts: the same journeys in the account's own name (from the business it was set up for). */
+function generalCopy(key: StrategyKey, name?: string): [string, string, string, string] {
+  const n = name?.normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!n) return GENERAL[key];
+  const g = GENERAL[key];
+  const named: Record<StrategyKey, [string, string, string, string]> = {
+    engagement: [`Discover What ${n} Offers`, `Your ${n} Guide for the Next Step`, `Introduce the ${n} offering from its official website with one clear action.`, g[3]],
+    revenue: [`Explore Your Options With ${n}`, `Help Choosing Your Next Step With ${n}`, `Guide qualified, opted-in prospects toward the official ${n} offering.`, g[3]],
+    welcome: [`Welcome to ${n}`, `Your ${n} Getting-Started Checklist`, `Help verified new ${n} customers get started.`, g[3]],
+    retention: [`Useful ${n} Resources for You`, `${n} Support and Communication Preferences`, `Share ${n} resources with verified customers who have requested support.`, g[3]],
+    hygiene: [`Choose the ${n} Updates You Want`, `Confirm Your ${n} Communication Choices`, g[2], g[3]],
+    reengage: [`Rediscover ${n}`, `Would You Like to Stay in Touch With ${n}?`, `Invite consented inactive contacts to revisit the official ${n} offering.`, g[3]],
+    cart: [`Continue Where You Left Off at ${n}`, `Help Completing Your Next Step With ${n}`, g[2], g[3]],
+    winback: [`See What Is New at ${n}`, `A Guide to Returning to ${n}`, `Invite verified former ${n} customers with current consent to revisit the offering.`, g[3]],
+  };
+  return named[key].map((v) => v.slice(0, 220)) as [string, string, string, string];
+}
+
+export function journeyFor(strategyKey: StrategyKey, business: 'dental' | 'general' | 'liquor', businessName?: string): JourneyPlan {
   // Endeavour Group uses its own recipes through the same business-specific path as dental.
   const recipe = business === 'liquor' ? LIQUOR[strategyKey] : DENTAL[strategyKey];
-  const generic = GENERAL[strategyKey];
+  const generic = generalCopy(strategyKey, businessName);
   const dental = business !== 'general';
   const first = dental ? recipe.first : generic[0], next = dental ? recipe.next : generic[1];
   const custom = (field: string, condition: string, purpose: string): JourneyCondition => ({ field, condition, purpose, source: 'custom' });

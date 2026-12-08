@@ -50,6 +50,22 @@ describe("client branding", () => {
     expect(() =>
       parseBrand({ logos: { primary: "data:image/svg+xml;base64,AAAA" } }),
     ).toThrow();
+    const svg = (x: string) =>
+      "data:image/svg+xml;base64," + Buffer.from(x).toString("base64");
+    expect(() =>
+      parseBrand({ logos: { primary: svg('<svg onload="alert(1)"></svg>') } }),
+    ).toThrow();
+    expect(() =>
+      parseBrand({ logos: { primary: svg("<svg><script>x</script></svg>") } }),
+    ).toThrow();
+    expect(() =>
+      parseBrand({ logos: { primary: svg('<svg><a href="https://x.test"/></svg>') } }),
+    ).toThrow();
+    expect(
+      parseBrand({
+        logos: { primary: svg('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>') },
+      }).logos?.primary,
+    ).toMatch(/^data:image\/svg/);
     expect(() =>
       parseBrand({ links: [{ label: "x", url: "https://u:p@example.com" }] }),
     ).toThrow();

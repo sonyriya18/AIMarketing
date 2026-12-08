@@ -39,7 +39,8 @@ test("deep dives, head-to-head, flows and builders for all three tools", async (
   // the webinar campaign by name rather than relying on list order.
   await page
     .getByLabel("Choose campaign")
-    .selectOption({ label: "Webinar invitation" });
+    // An "Other account" gets sample content in its own name.
+    .selectOption({ label: "Studio test customer webinar invitation" });
   await expect(
     page.getByRole("heading", { name: "Campaign preview" }),
   ).toBeVisible();

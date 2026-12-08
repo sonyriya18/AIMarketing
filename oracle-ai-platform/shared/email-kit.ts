@@ -228,14 +228,23 @@ export function emailThemes(b: Brand): EmailTheme[] {
   const own = EMAIL_THEMES[b.template || ""];
   if (own) return own;
   const color = b.color || "#312d2a";
+  // A logo made for dark backgrounds sits on the brand colour; the website's own logo (usually
+  // dark on white, as on the website) sits on a white band.
+  const onDark = !!b.logos?.onDark || !b.logos?.primary;
+  const links = clientLinks(b);
   return [
     {
       id: "client",
       label: b.displayName || "Client",
       sender: b.displayName || "",
-      logo: b.logos?.onDark,
-      band: color,
-      bandInk: "#ffffff",
+      logo: b.logos?.onDark || b.logos?.primary,
+      band: onDark ? color : "#ffffff",
+      bandInk: onDark ? "#ffffff" : color,
+      // The website's main pages, as on its own navigation.
+      nav: links
+        .filter((l) => !/website$/i.test(l.label))
+        .slice(0, 3)
+        .map((l) => ({ label: l.label, key: l.key })),
       ink: color,
       button: b.accent || color,
       buttonInk: "#ffffff",
@@ -244,7 +253,7 @@ export function emailThemes(b: Brand): EmailTheme[] {
       font: "sans",
       chevron: false,
       radius: 6,
-      homeKey: clientLinks(b)[0]?.key || "",
+      homeKey: links.find((l) => /website$/i.test(l.label))?.key || links[0]?.key || "",
     },
   ];
 }

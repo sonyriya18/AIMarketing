@@ -11,6 +11,7 @@ import { HttpError, id, audit } from "./security";
 import { PRODUCT_IDS } from "../shared/catalog";
 import { responsysFor } from "./sso";
 import { parseBrand, templateBrand } from "./brand";
+import { enrichCompany } from "./website-brand";
 
 const day = z
   .union([z.iso.date(), z.iso.datetime()])
@@ -129,7 +130,27 @@ export function registerProvider(
             [c.tokenHash, wid],
           );
       });
-      res.status(201).json({ id: wid });
+      // "Other account": read the official website for its logo, colours, pages and facts.
+      const website =
+        !input.template && (brand.website || brand.responsysWebsite)
+          ? await enrichCompany(db, wid, false, 15_000).catch(() => null)
+          : null;
+      res.status(201).json({ id: wid, website: website?.message || null });
+    }),
+  );
+  // Read the company's official website again (new logo, colours, pages and facts).
+  api.post(
+    "/provider/companies/:id/read-website",
+    asyncRoute(async (req, res) => {
+      const c = requireProvider(req);
+      const wid = String(req.params.id);
+      const r = await enrichCompany(db, wid, true);
+      if (r.ok)
+        await db.transaction(async (tx) => {
+          await tenantScope(tx, wid);
+          await audit(tx, wid, c.userId, "branding.website_read", wid, {});
+        });
+      res.json({ ok: r.ok, message: r.message });
     }),
   );
   api.patch(

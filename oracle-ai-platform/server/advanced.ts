@@ -294,36 +294,56 @@ function copyFor(b: Brand, _goal: GoalId) {
         "EG_CONTACT",
       ],
     };
+  // "Other account": the website's own description and main pages (read when it was added).
+  const pages = clientLinks(b).filter((l) => !/website$/i.test(l.label));
+  const page = (re: RegExp, n: number) =>
+    pages.find((l) => re.test(l.label)) || pages[n];
+  const main = pages[0],
+    second = pages[1] || main,
+    contact = page(/contact|help|support/i, 2),
+    about = page(/about|who we are|company/i, 3);
+  const summary = b.summary?.replace(/\s+/g, " ").trim();
+  const short = summary && summary.length > 200 ? summary.slice(0, 197).replace(/\s+\S*$/, "") + "…" : summary;
   return {
     welcome: [
       `Welcome to ${name}`,
-      "Thanks for joining us. Here is how to get started.",
-      "Get started",
+      short || "Thanks for joining us. Here is how to get started.",
+      main ? `Explore ${main.label}` : "Get started",
+      main?.key || "",
     ],
     follow: [
       "Your getting-started guide",
-      "A short guide to make the most of what we offer.",
-      "Read the guide",
+      second
+        ? `A short guide to ${second.label.toLowerCase()} at ${name}.`
+        : "A short guide to make the most of what we offer.",
+      second ? `See ${second.label}` : "Read the guide",
+      second?.key || "",
     ],
     reminder: [
       `Still interested in ${name}?`,
-      "Take another look at what is available on our website.",
+      main
+        ? `Take another look at ${main.label.toLowerCase()} on the official website.`
+        : "Take another look at what is available on our website.",
       "Visit the website",
+      "",
     ],
     event: [
       `You are invited by ${name}`,
       "Join our team for a short session. Please register to attend.",
-      "Register now",
+      contact ? "Contact us to attend" : "Register now",
+      contact?.key || "",
     ],
     proof: [
-      "Why customers choose us",
-      "A short look at what we offer and how it helps.",
-      "Learn more",
+      `Why customers choose ${name}`,
+      short || "A short look at what we offer and how it helps.",
+      about ? `About ${name}` : "Learn more",
+      about?.key || "",
     ],
     sales: [
       "Talk to our team",
       "Have questions? Our team is ready to help.",
-      "Contact us",
+      contact ? contact.label : "Contact us",
+      contact?.key || "",
     ],
   };
 }

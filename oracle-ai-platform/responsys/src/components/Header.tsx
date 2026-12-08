@@ -18,6 +18,8 @@ interface HeaderProps {
   datasets: Dataset[];
   campaigns: CampaignListItem[];
   coverage: { start: string; endInclusive: string } | null;
+  /** The dates the current report covers (a preset such as Last 60 days, resolved by the server). */
+  shownPeriod?: { start: string; endInclusive: string } | null;
   isLoading: boolean;
   /** Whether Ask AI can focus on one campaign (campaign-level data is loaded). */
   chatCampaignsAvailable?: boolean;
@@ -44,13 +46,14 @@ const MODE_TITLE: Record<Tab, string> = {
 
 const selectCls = 'bg-white border border-gray-300 text-gray-800 text-xs rounded px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-[#C74634]';
 
-export const Header: React.FC<HeaderProps> = ({ session, account, onChooseAccount, sel, update, datasets, campaigns, coverage, isLoading, chatCampaignsAvailable = true, onRefreshData, onExportReport, onLogout }) => {
+export const Header: React.FC<HeaderProps> = ({ session, account, onChooseAccount, sel, update, datasets, campaigns, coverage, shownPeriod, isLoading, chatCampaignsAvailable = true, onRefreshData, onExportReport, onLogout }) => {
   const setTab = (tab: Tab) => update({ tab });
   const active = datasets.filter((d) => d.activeVersionId);
   const windowData = active.find((d) => d.id === sel.datasetId)?.grain === 'account_window';
   const isCustom = sel.period === 'custom';
-  const from = sel.start || coverage?.start || '';
-  const to = sel.end || coverage?.endInclusive || '';
+  // A preset (Last 60 days, ...) shows the dates it really covers, not the whole file.
+  const from = isCustom ? sel.start || coverage?.start || '' : shownPeriod?.start || '';
+  const to = isCustom ? sel.end || coverage?.endInclusive || '' : shownPeriod?.endInclusive || '';
   const ModeIcon = TAB_DEFS.find((t) => t.id === sel.tab)!.icon;
 
   const saveBtn = (id: string) => (

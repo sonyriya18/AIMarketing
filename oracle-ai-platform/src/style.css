@@ -24,6 +24,13 @@
   padding-left: 18px;
   border-left: 1px solid var(--border);
 }
+.period-note {
+  max-width: 220px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+  align-self: center;
+}
 .period-filter .field {
   margin: 0;
   max-width: 150px;

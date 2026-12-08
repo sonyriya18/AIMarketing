@@ -26,9 +26,21 @@ const logo = z
     (v) =>
       (BUNDLED_LOGOS as readonly string[]).includes(v) ||
       /^https:\/\//.test(v) ||
-      /^data:image\/(png|jpeg|webp);base64,/.test(v),
-    "Use a bundled logo, an HTTPS logo or a PNG/JPEG/WebP data image",
+      /^data:image\/(png|jpeg|webp|gif);base64,/.test(v) ||
+      safeSvgData(v),
+    "Use a bundled logo, an HTTPS logo or a PNG/JPEG/WebP/GIF data image (or a plain SVG)",
   );
+
+/** An SVG logo read from a website: a real SVG with nothing active in it (no scripts or links). */
+export function safeSvgData(v: string) {
+  const m = v.match(/^data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return false;
+  const svg = Buffer.from(m[1]!, "base64").toString("utf8");
+  return (
+    /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg) &&
+    !/<script|<foreignObject|<iframe|\son[a-z]+\s*=|javascript:|(?:xlink:)?href\s*=\s*["'](?!#)/i.test(svg)
+  );
+}
 const optionalLogo = z
   .union([logo, z.literal("").transform(() => undefined)])
   .optional();

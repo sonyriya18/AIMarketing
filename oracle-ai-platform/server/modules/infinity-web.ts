@@ -727,6 +727,9 @@ function reportWeb(
     pageRows.set(pg, totals.length ? totals : rs);
   }
   const used = [...pageRows.values()].flat();
+  // When the dates leave no page rows, say so instead of asking for missing fields.
+  const needs = (why: string) =>
+    !rows.length ? "No page report rows fall fully inside the selected period" : why;
   const S = (rs: RecordData[], k: string) =>
     rs.length && rs.every((r) => D(r[k]) !== null)
       ? rs.reduce((s, r) => s.plus(D(r[k])!), new Decimal(0))
@@ -744,7 +747,7 @@ function reportWeb(
     unit: "count",
     formula: "Σ pageViews over page rows in the period",
     rows: used,
-    reason: "Some page rows have no pageViews",
+    reason: needs("Some page rows have no pageViews"),
     grain: "page view",
     basis: "total",
   });
@@ -754,7 +757,7 @@ function reportWeb(
     value: rate(bounces, entries),
     unit: "percent",
     formula: "Σ bounces / Σ entries (never an average of row percentages)",
-    reason: "Page rows need bounces and entries",
+    reason: needs("Page rows need bounces and entries"),
     grain: "session",
     basis: "derived",
   });
@@ -764,7 +767,7 @@ function reportWeb(
     value: rate(exits, views),
     unit: "percent",
     formula: "Σ exits / Σ pageViews",
-    reason: "Page rows need exits and pageViews",
+    reason: needs("Page rows need exits and pageViews"),
     grain: "page view",
     basis: "derived",
   });
@@ -774,7 +777,7 @@ function reportWeb(
     value: time && timedViews && timedViews.gt(0) ? time.div(timedViews) : null,
     unit: "seconds",
     formula: "Σ timeOnPageSeconds / Σ timedPageViews",
-    reason: "Page rows need timeOnPageSeconds and timedPageViews",
+    reason: needs("Page rows need timeOnPageSeconds and timedPageViews"),
     grain: "page view",
     basis: "derived",
   });

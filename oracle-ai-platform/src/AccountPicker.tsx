@@ -455,7 +455,7 @@ export function AccountPicker({
             </Field>
             <Field
               label="Official business website"
-              hint="Used with your report data to tailor AI recommendations and content to the business."
+              hint="We read this website for the logo, brand colour, main pages and business facts, and every application uses them for its content (takes a few seconds)."
             >
               <input
                 type="url"

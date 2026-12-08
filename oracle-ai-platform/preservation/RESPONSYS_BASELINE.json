@@ -1,7 +1,7 @@
 {
  "created": "2026-12-07T12:24:03.751Z",
  "protectedDir": "AIMarketing",
- "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
+ "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content and Period dates on 2026-12-08 at the user's request (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
  "excludedDirs": [
   "node_modules",
   ".git",
@@ -536,8 +536,8 @@
   },
   {
    "path": "shared/scenario/journeys.ts",
-   "bytes": 18056,
-   "sha256": "ee2828b059257c8d57e52012b24e4b6fea38c5d3f6337b8970dd9c07e899a03c"
+   "bytes": 19787,
+   "sha256": "9596d2a1809fec517ff0cc6e21199d9feb415b4b7199d81460086f5aeebe43d4"
   },
   {
    "path": "shared/scenario/send-time.ts",
@@ -566,8 +566,8 @@
   },
   {
    "path": "src/App.tsx",
-   "bytes": 31266,
-   "sha256": "716c77f1d4ab71b6465e83eec53b3adcfcf99acd1a9545c8619b7f931e9d9cd5"
+   "bytes": 31514,
+   "sha256": "2c76f37002c8202b60179cf4a96b4a0e21a9c7daee3c94f50bb5f3848da8e6c6"
   },
   {
    "path": "src/app/askAi.ts",
@@ -641,8 +641,8 @@
   },
   {
    "path": "src/components/Header.tsx",
-   "bytes": 14232,
-   "sha256": "0d472b1b867902dc0331b5ba869a3aa3b321b8a829f0759e2188dd79c492f22e"
+   "bytes": 14582,
+   "sha256": "cd8a9d39f145125f2007f12c2f3bed8e6fd5943298e9820aa590b530dddfa782"
   },
   {
    "path": "src/components/JourneyCampaigns.tsx",
@@ -686,8 +686,8 @@
   },
   {
    "path": "src/components/WhatIfSimulator.tsx",
-   "bytes": 60652,
-   "sha256": "5a7b4b2e69cdcf88ba859a6e2af7244a052ea318101016f6e39477f68866de29"
+   "bytes": 60680,
+   "sha256": "d1cb06973b870a4a148c376e352edeec4837cf2d53d9fe49d67d147119a093d6"
   },
   {
    "path": "src/components/ui.tsx",
@@ -701,13 +701,13 @@
   },
   {
    "path": "src/content/journeyTemplates.ts",
-   "bytes": 10590,
-   "sha256": "4cb3d67d160b61d83ccce013f7f389677ac90d658a18c9d40fcfa1b5d19f459e"
+   "bytes": 11322,
+   "sha256": "3b98f87f4213fa7f42d5e85398784e5f4f615062cbe14ac91808bf0c38bb0997"
   },
   {
    "path": "src/content/packs.ts",
-   "bytes": 12011,
-   "sha256": "fc80083e2e38e07bfb57a7ac7584c029bd335d2561960cdbf3efd226b14915e1"
+   "bytes": 12707,
+   "sha256": "ab2cc37293bdd24a6a1744efba2b11379846bacf3f2d7851d5972367cc4e2a0f"
   },
   {
    "path": "src/data/amilTemplates.ts",
@@ -896,8 +896,8 @@
   },
   {
    "path": "tests/unit/journeys.test.ts",
-   "bytes": 6195,
-   "sha256": "4c048fd912c607cb3283bfc0acc36835b6b751d64f9a3df6f214a125711fdcc4"
+   "bytes": 7109,
+   "sha256": "d61129f1913e63753c44f2059c46d3a1ce9921465eec359ed93728b09e23d9a7"
   },
   {
    "path": "tests/unit/metrics.test.ts",
