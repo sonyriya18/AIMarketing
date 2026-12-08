@@ -1,6 +1,8 @@
 // Client branding on screen: the client's logo in the header, Oracle documentation links, and the
 // provider's editor for logos, websites, context facts, marketing rules and the client's own
 // Oracle login addresses (Provider console → Branding & links).
+import { INDUSTRIES, industryProfile, type IndustryKey } from "../shared/industry";
+const INDUSTRY_KEYS = Object.keys(INDUSTRIES) as IndustryKey[];
 import React, { useState } from "react";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { Button, ErrorBox, Field } from "./ui";
@@ -152,6 +154,20 @@ export function BrandEditor({
             <option value="dental_health">Dental health plans</option>
           </select>
         </Field>
+        {b.sector !== "liquor_retail" && b.sector !== "dental_health" && (
+          <Field label="Industry" hint="Read from the website; change it if it is wrong">
+            <select
+              value={b.industry || "general"}
+              onChange={(e) => set({ industry: e.target.value as Brand["industry"] })}
+            >
+              {INDUSTRY_KEYS.map((k) => (
+                <option key={k} value={k}>
+                  {INDUSTRIES[k].label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
       </div>
       <Field label="Short description">
         <input
@@ -255,7 +271,7 @@ export function sectorLegal(brand: Brand): string {
     return "Please enjoy responsibly. It is against the law to sell or supply alcohol to, or to obtain alcohol on behalf of, a person under the age of 18 years.";
   if (brand.sector === "dental_health")
     return "Plans, prices and benefits are subject to eligibility and waiting periods (carências); see full terms on the official website.";
-  return "";
+  return brand.template ? "" : industryProfile(brand.industry).legal;
 }
 
 /** A bundled or https logo as a data address, so it shows inside the sandboxed email preview. */

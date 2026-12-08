@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { BUNDLED_LOGOS, CLIENT_TEMPLATES, type Brand } from "../shared/clients";
 import { HttpError } from "./security";
+import { industryProfile } from "../shared/industry";
 
 const httpsUrl = z
   .string()
@@ -65,6 +66,10 @@ export const brandSchema = z
         secondary: optionalLogo,
         onDark: optionalLogo,
       })
+      .optional(),
+    logoSource: optionalUrl,
+    industry: z
+      .enum(["insurance", "banking", "retail", "telco", "health", "education", "travel", "energy", "software", "general"])
       .optional(),
     website: optionalUrl,
     links: z
@@ -143,6 +148,10 @@ export function clientDocuments(
       content: [
         brand.summary || "",
         brand.sector ? `Sector: ${brand.sector.replace("_", " ")}.` : "",
+        // Other accounts: the industry read from the website, and the advice that fits it.
+        !brand.template && brand.industry
+          ? `Industry (from the official website): ${industryProfile(brand.industry).label}. Recommend for ${industryProfile(brand.industry).people}: ${industryProfile(brand.industry).tips.audience} ${industryProfile(brand.industry).tips.email} ${industryProfile(brand.industry).tips.web}`
+          : "",
         brand.timezone ? `Timezone: ${brand.timezone}.` : "",
         brand.currency ? `Currency: ${brand.currency}.` : "",
         ...facts,
@@ -151,12 +160,19 @@ export function clientDocuments(
         .filter(Boolean)
         .join("\n"),
     });
-  if (brand.guardrails?.length)
+  // Other accounts get the industry's legal line as a marketing rule (no guardrails of their own).
+  const rules = [
+    ...(brand.guardrails || []),
+    ...(!brand.template && brand.industry && industryProfile(brand.industry).legal
+      ? [`Include in emails: ${industryProfile(brand.industry).legal}`]
+      : []),
+  ];
+  if (rules.length)
     docs.push({
       id: "client-rules",
       title: `${brand.displayName || name || "Client"}: marketing rules`,
       content:
-        brand.guardrails.map((g) => `- ${g}`).join("\n") +
+        rules.map((g) => `- ${g}`).join("\n") +
         "\nEvery recommendation, audience and draft must follow these rules.",
     });
   return docs;

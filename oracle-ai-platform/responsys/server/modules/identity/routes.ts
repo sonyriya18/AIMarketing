@@ -23,6 +23,7 @@ import { GRANTABLE, ROLES, isRole, type Role } from '../../auth/permissions';
 import { audit } from '../audit/audit';
 import { logger } from '../../observability/logger';
 import { websiteUrl } from '../insights/business';
+import { INDUSTRIES } from '../../../shared/business/industry';
 
 const EmailSchema = z.string().trim().toLowerCase().email().max(254);
 
@@ -306,6 +307,19 @@ export function identityRoutes(cfg: AppConfig, db: Db): Router {
         senderName: z.string().trim().max(80).optional(),
         domain: z.string().trim().max(120).regex(/^[a-z0-9.-]*$/i, 'Domain may contain letters, digits, dots and hyphens').optional(),
         allowedLinkDomains: z.array(z.string().trim().toLowerCase().max(120)).max(20).optional(),
+        // Other accounts: what the platform read from the official website (industry, colours,
+        // logo, description and main pages). Used for email colours, logo and journey wording.
+        profile: z
+          .object({
+            industry: z.string().refine((key) => Object.prototype.hasOwnProperty.call(INDUSTRIES, key), 'Unknown industry').optional(),
+            primaryColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+            accentColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+            logo: z.string().max(300_000).regex(/^(https:\/\/[^\s"'<>]+|data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[a-z0-9+/=]+)$/i, 'Use an HTTPS or image data logo').optional(),
+            summary: z.string().trim().max(600).optional(),
+            pages: z.array(z.object({ label: z.string().trim().min(1).max(60), url: z.string().trim().max(500).regex(/^https:\/\/[^\s"'<>]+$/i) }).strict()).max(8).optional(),
+          })
+          .strict()
+          .optional(),
       })
       .optional(),
     contentPack: z.enum(['starter', 'amil_example']).optional(),

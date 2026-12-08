@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useClientBrand } from "./Brand";
 import { CLIENT_QUESTIONS } from "../shared/clients";
+import { industryProfile, named } from "../shared/industry";
 import { api } from "./api";
 import { ChartView } from "./Charts";
 import {
@@ -684,6 +685,40 @@ function GroupView({
   );
 }
 
+/** Other accounts: marketing strategies for the industry its official website describes. */
+function AccountStrategies({ app }: { app: string }) {
+  const client = useClientBrand();
+  if (client.template || !client.displayName) return null;
+  const n = client.displayName;
+  const ind = industryProfile(client.industry);
+  const how: Record<string, string> = {
+    eloqua: `In Eloqua: build it as a nurture program for ${ind.people}, with one clear call to action.`,
+    unity: `In Unity: build the audience from consented ${ind.people} and check eligibility before activation.`,
+    infinity: `In Infinity: track the website steps of this journey and measure where people drop off.`,
+  };
+  return (
+    <Panel
+      title={`Marketing strategies for ${n}`}
+      subtitle={`Proposed for ${/^[aeiou]/i.test(ind.label) ? "an" : "a"} ${ind.label.toLowerCase()} business, from what ${n}'s official website says. These are plans to test, not measured results.`}
+    >
+      <div className="strategy-grid" data-testid="account-strategies">
+        {ind.strategies.map((st) => (
+          <div className="strategy-card" key={st.key}>
+            <strong>{st.name}</strong>
+            <p>{named(st.goal, n)}</p>
+            <ul>
+              {st.actions.map((a) => (
+                <li key={a}>{named(a, n)}</li>
+              ))}
+            </ul>
+            {how[app] && <small>{how[app]}</small>}
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
 function Overview({
   report,
   h,
@@ -738,6 +773,7 @@ function Overview({
         </div>
       )}
       <AiInsights report={report} h={h} />
+      <AccountStrategies app={report.app} />
       <div className="glance-grid">
         {(report.groups || []).map((g) => {
           const first = (report.sections || []).find(
@@ -1633,6 +1669,14 @@ export function Chat({
       <div className="question-chips">
         {[
           ...(CLIENT_QUESTIONS[client.template || ""]?.[report.app] || []),
+          ...(!client.template && client.displayName
+            ? industryProfile(client.industry)
+                .strategies.slice(0, 2)
+                .map(
+                  (st) =>
+                    `How could ${client.displayName} test "${st.name}" with this data?`,
+                )
+            : []),
           ...QUESTIONS[report.app],
         ]
           .slice(0, 9)

@@ -225,7 +225,7 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
   const strategies = useMemo(() => STRATEGIES.filter((s) => !businessStrategies?.length || businessStrategies.some((x) => x.strategyKey === s.key)).map((s) => {
     const tailored = businessStrategies?.find((x) => x.strategyKey === s.key);
     const dentalKpis: Partial<Record<StrategyKey, string>> = { engagement: '↑ Dental-plan clicks', revenue: '↑ Plan enquiries', welcome: '↑ Member activation', retention: '↓ Opt-outs', reengage: '↑ Renewed interest', hygiene: '↓ Bounce · ↑ Delivery' };
-    const dental = tailored?.generator === 'rule_based';
+    const dental = tailored?.generator === 'rule_based' && !tailored.industry;
     return tailored ? { ...s, name: tailored.name, goal: tailored.goal, chips: tailored.actions, ...(dental ? { kpiChip: dentalKpis[s.key] ?? s.kpiChip, kpi: dentalKpis[s.key] ?? s.kpi, ...(s.key === 'revenue' ? { topic: 'promo' as const } : {}) } : {}), plan: { ...s.plan, suppressionRule: 'Exclude bounced and unsubscribed contacts; validate audience eligibility and consent' } } : s;
   }), [businessStrategies]);
   const ranked = useMemo(() => {
@@ -255,7 +255,7 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
   const base = useMemo(() => baseCampaign ? baselineFrom(baseCampaign.name, baseCampaign.campaignId, baseCampaign.metrics, channelOf(baseCampaign.channel)) : accountBase, [baseCampaign, accountBase]);
 
   const pack = packFor(account);
-  const journeyDefinition = useMemo(() => journeyFor(strategyKey, businessOf(pack), account.name), [strategyKey, pack.id, account.name]);
+  const journeyDefinition = useMemo(() => journeyFor(strategyKey, businessOf(pack), account.name, account.brand?.profile?.industry), [strategyKey, pack.id, account.name, account.brand?.profile?.industry]);
   const flow = useMemo(() => buildStrategyFlow(journeyDefinition, strategy.name), [strategy.name, journeyDefinition]);
   const journey = useMemo(() => journeyForFlow(journeyDefinition, flow), [journeyDefinition, flow]);
   const [campaignId, setCampaignId] = useState<string | null>(null);
@@ -429,7 +429,10 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
         hint={businessStrategies?.length ? `Strategies for ${account.name} using official website context and ${lbl.split(' (')[0]} report evidence. Select a strategy to build a proposed plan.` : aiPick ? `AI pick from ${lbl.split(' (')[0]} report data · pick one to build the rest` : "General strategies ranked by report issues. Business-specific strategies appear when website context and AI are available."}
         right={topLabel ? <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#3b5bdb] text-white text-[11px] font-bold" title={aiPick ? aiPick.reason : 'Rule-based ranking (the AI pick appears when the AI Strategy Brief is written by AI)'}><Sparkles className="w-3 h-3" /> {topLabel}: {ranked[0]!.s.name}</span> : undefined}
       >
-        {businessStrategies?.some((s) => s.generator === 'rule_based') && <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900" id="business-strategy-source">
+        {businessStrategies?.some((s) => s.generator === 'rule_based' && s.industry) && <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900" id="business-strategy-source">
+          <strong>Strategies for {account.name} ({businessStrategies.find((s) => s.industry)!.industry!.toLowerCase()}).</strong> These plans use what {account.name}'s official website says it offers and the report signals shown in each rationale. They are written by rules because the AI did not provide a validated strategy list.
+        </div>}
+        {businessStrategies?.some((s) => s.generator === 'rule_based' && !s.industry) && <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900" id="business-strategy-source">
           <strong>Website-informed dental strategies.</strong> These plans use the dental business described on the official website and the report signals shown in each rationale. They are written by rules because the AI did not provide a validated strategy list.
         </div>}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-2">
@@ -479,7 +482,7 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
             <span className="ml-1 text-[10px] text-violet-700">· based on {aiPick.factIds.length} fact{aiPick.factIds.length === 1 ? '' : 's'} from {lbl.split(' (')[0]}, checked against the report</span>
           </div>
         ) : (
-          <p className="mt-3 text-[10px] text-[#8a7668]" id="ai-strategy-pick">{brief.isLoading ? 'The AI is choosing a strategy from this period’s data…' : businessStrategies?.length ? 'Rule-based ranking: dental plans are prioritized by how many of the measured report issues they address.' : 'Rule-based ranking: the AI pick appears here when the AI Strategy Brief above is written by AI.'}</p>
+          <p className="mt-3 text-[10px] text-[#8a7668]" id="ai-strategy-pick">{brief.isLoading ? 'The AI is choosing a strategy from this period’s data…' : businessStrategies?.length ? `Rule-based ranking: ${businessStrategies.some((x) => x.industry) ? `${account.name} plans` : 'dental plans'} are prioritized by how many of the measured report issues they address.` : 'Rule-based ranking: the AI pick appears here when the AI Strategy Brief above is written by AI.'}</p>
         )}
         <div className="mt-4 rounded-2xl bg-white border border-[#ece6df] overflow-hidden grid grid-cols-1 lg:grid-cols-[220px_1fr_1fr_1.3fr_auto]">
           <div className="p-3 text-white flex flex-col justify-end min-h-[110px]" style={{ background: `linear-gradient(120deg, ${strategy.color}f2 10%, ${strategy.color}aa 70%)` }}>

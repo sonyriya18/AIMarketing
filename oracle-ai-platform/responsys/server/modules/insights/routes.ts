@@ -17,7 +17,8 @@ import { overBudget, recordRun } from '../chat/routes';
 import { logger } from '../../observability/logger';
 import type { Clock } from '../../../shared/time/clock';
 import { researchWebsite } from './business';
-import { businessPlaybooks } from './business-strategies';
+import { businessPlaybooks, PROFILE_FACT_ID } from './business-strategies';
+import { industryProfile } from '../../../shared/business/industry';
 import { businessWebsite } from '../../../shared/business/accounts';
 import {
   SUMMARY_PROMPT_VERSION,
@@ -63,10 +64,11 @@ export function insightRoutes(deps: { cfg: AppConfig; db: Db; ai?: AiProvider; c
       const snap = await getReport(db, t, reportId);
       if (focus === 'simulator' && snap.meta.kind !== 'overview') throw new AppError('unprocessable', 'The simulator summary needs an account summary report');
 
-      const account = await db.withTenant(t, (tx) => tx.query<{ name: string; brand: { officialWebsite?: string } }>('SELECT name, brand FROM accounts WHERE id = $1', [snap.meta.accountId]));
+      const account = await db.withTenant(t, (tx) => tx.query<{ name: string; brand: { officialWebsite?: string; profile?: { industry?: string; summary?: string; pages?: { label: string; url: string }[] } } }>('SELECT name, brand FROM accounts WHERE id = $1', [snap.meta.accountId]));
+      const profile = account.rows[0]?.brand?.profile;
       const businessContext = await researchWebsite(account.rows[0] ? businessWebsite(account.rows[0]) : undefined);
       // Website content can change while the report snapshot remains immutable.
-      const promptVersion = `${SUMMARY_PROMPT_VERSION}:offers1:${sha256(stableStringify({ website: businessContext.website, status: businessContext.status, sources: businessContext.sources, offers: businessContext.offers?.map(({ checkedAt: _checkedAt, ...offer }) => offer) })).slice(0, 16)}`;
+      const promptVersion = `${SUMMARY_PROMPT_VERSION}:offers1:${sha256(stableStringify({ profile: profile ?? null, website: businessContext.website, status: businessContext.status, sources: businessContext.sources, offers: businessContext.offers?.map(({ checkedAt: _checkedAt, ...offer }) => offer) })).slice(0, 16)}`;
 
       const cached = await db.withTenant(t, (tx) =>
         tx.query<{ result: PageSummary }>('SELECT result FROM report_ai_summaries WHERE report_id = $1 AND focus = $2 AND prompt_version = $3', [reportId, focus, promptVersion])
@@ -75,7 +77,9 @@ export function insightRoutes(deps: { cfg: AppConfig; db: Db; ai?: AiProvider; c
       if (cached.rows[0] && canUseAi && !(focus === 'simulator' && businessContext.status === 'ready' && !cached.rows[0].result.businessStrategies?.length)) return void res.json({ data: { ...cached.rows[0].result, businessContext, cached: true } });
 
       const snapshot = snap as unknown as Parameters<typeof buildFacts>[0];
-      const facts = [...buildFacts(snapshot), ...businessContext.sources.map((source, i) => ({ id: `business:${i}`, section: 'business', text: `Official website for ${account.rows[0]?.name}: ${source.url}\n${source.text}` }))];
+      // Other accounts: what the platform read from the official website (industry, description, pages).
+      const profileFact = profile?.industry && account.rows[0] ? [{ id: PROFILE_FACT_ID, section: 'business', text: `Official website profile for ${account.rows[0].name.slice(0, 80)} (read by the platform). Industry key: ${industryProfile(profile.industry).key} (${industryProfile(profile.industry).label}).${profile.summary ? ` ${profile.summary}` : ''}${profile.pages?.length ? ` Main pages: ${profile.pages.map((p) => p.label).join(', ')}.` : ''}` }] : [];
+      const facts = [...buildFacts(snapshot), ...businessContext.sources.map((source, i) => ({ id: `business:${i}`, section: 'business', text: `Official website for ${account.rows[0]?.name}: ${source.url}\n${source.text}` })), ...profileFact];
       const specs = sectionsFor(snap.meta.kind, focus).map((s) => s.mode === 'advise' ? { ...s, uses: [...s.uses, 'business'] } : s);
       const rule = new Map(specs.map((s) => [s.key, ruleBasedSection(s, facts)]));
       const base = { reportId, reportKind: snap.meta.kind, focus, promptVersion, facts, businessContext, generatedAt: clock.now().toISOString() };

@@ -3182,3 +3182,34 @@ button.link.small {
 .card-status-label.tone-warn .dot { background: #d08a12; }
 .card-status-label.tone-bad .dot { background: #c62b3a; }
 .card-status small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* Other accounts: marketing strategies for the industry read from the website. */
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.strategy-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.strategy-card p {
+  margin: 0;
+  color: var(--muted, #555);
+}
+.strategy-card ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.strategy-card small {
+  color: var(--muted, #666);
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}

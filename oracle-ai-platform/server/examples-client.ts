@@ -2,6 +2,7 @@
 // analyses and their checks stay the same) but use the client's campaigns, audiences, website
 // pages and currency, like Responsys's business packs. Still labelled synthetic everywhere.
 import type { Brand } from "../shared/clients";
+import { industryProfile, named } from "../shared/industry";
 
 type Rec = Record<string, any>;
 interface Pack {
@@ -258,34 +259,43 @@ export function accountPack(brand: Brand): Pack {
     v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const city = (brand.timezone || "").split("/").pop()?.replace(/_/g, " ") || "";
   const place = PLACES.find(([re]) => re.test(brand.timezone || ""));
+  // Campaign, event, audience and funnel names for the industry the official website describes.
+  const ind = industryProfile(brand.industry);
+  const x = (v: string) => named(v, n);
+  const roadshow = (v: string) =>
+    /roadshow$/i.test(v) && city && !/^UTC$/i.test(city) ? `${v} ${city}` : v;
   return {
     names: {
-      "C-101": `${n} customer webinar invitation`,
-      "C-102": `${n} product and service update`,
-      "C-103": "New customer welcome nurture",
-      "C-104": `${n} monthly newsletter`,
-      "C-105": `${offer} campaign launch`,
-      "C-106": "Win back lapsed customers",
+      "C-101": x(ind.samples.campaigns[0]),
+      "C-102": x(ind.samples.campaigns[1]),
+      "C-103": x(ind.samples.campaigns[2]),
+      "C-104": x(ind.samples.campaigns[3]),
+      "C-105": ind.key === "general" ? `${offer} campaign launch` : x(ind.samples.campaigns[4]),
+      "C-106": x(ind.samples.campaigns[5]),
       "E-201": `${n} webinar invite email`,
       "E-202": `${n} update email`,
       "F-301": "Webinar registration form",
-      "EV-1": `${n} customer webinar`,
-      "EV-2": city && !/^UTC$/i.test(city) ? `Customer roadshow ${city}` : "Customer roadshow",
-      "EV-3": "Year-end customer webinar",
+      "EV-1": x(ind.samples.events[0]),
+      "EV-2": roadshow(x(ind.samples.events[1])),
+      "EV-3": x(ind.samples.events[2]),
       "D-1": `${n} email`,
       "D-2": `${n} SMS`,
-      "SEG-A": `${n} newsletter subscribers`,
-      "SEG-B": "Lapsed customers to re-engage",
-      "SEG-C": "Customer contacts, partial export",
-      "SEG-D": `${n} SMS reminder audience`,
+      "SEG-A": x(ind.samples.audiences[0]),
+      "SEG-B": x(ind.samples.audiences[1]),
+      "SEG-C": x(ind.samples.audiences[2]),
+      "SEG-D": x(ind.samples.audiences[3]),
       "R-1": `${host || n} daily sessions by device`,
     },
-    subjects: { "E-201": `Join the ${n} customer webinar` },
+    subjects: { "E-201": `Join the ${x(ind.samples.events[0])}` },
     html: [
-      ["Join our live product webinar", esc(`Join the ${n} customer webinar`)],
+      ["Join our live product webinar", esc(`Join the ${x(ind.samples.events[0])}`)],
       [
         "In 45 minutes our team shows how to plan, launch and measure a campaign end to end, with time for your questions.",
-        esc(`In 45 minutes the ${n} team shares what is new and how to get the most from it, with time for your questions.`),
+        esc(
+          ind.key === "general"
+            ? `In 45 minutes the ${n} team shares what is new and how to get the most from it, with time for your questions.`
+            : `In 45 minutes the ${n} team explains ${ind.offering} and how to ${ind.action}, with time for your questions.`,
+        ),
       ],
       ["http://example.test/register", esc(contact)],
       ["What is new this month", esc(`What is new at ${n} this month`)],
@@ -298,10 +308,10 @@ export function accountPack(brand: Brand): Pack {
     ],
     pages,
     tracking: {
-      view_product: "Product or service page viewed",
-      add_to_cart: "Product or plan chosen",
-      checkout_start: "Checkout or application started",
-      purchase: "Purchase or sign-up confirmed",
+      view_product: ind.samples.funnel[0],
+      add_to_cart: ind.samples.funnel[1],
+      checkout_start: ind.samples.funnel[2],
+      purchase: ind.samples.funnel[3],
     },
     events: {},
     country: (c) => place?.[1] || c,

@@ -107,3 +107,49 @@ describe('other businesses use their own name and website', () => {
     expect(draft.name).toContain('Suncorp');
   });
 });
+
+describe('other businesses follow the profile read from their website', () => {
+  const harbour = { name: 'Harbour Insurance', brand: { officialWebsite: 'https://www.harbour-insurance.example/', profile: { industry: 'insurance', primaryColor: '#0e7c86', accentColor: '#f2a900', summary: 'Harbour Insurance protects homes and cars across Australia. Get a quote online.', logo: 'data:image/png;base64,iVBORw0KGgo=' } } } as unknown as Account;
+
+  it('words journeys for the industry, in the account name', () => {
+    const plan = journeyFor('cart', 'general', 'Harbour Insurance', 'insurance');
+    expect(plan.campaigns[0].subject).toBe('Finish Your Harbour Insurance Quote');
+    expect(plan.campaigns[0].cta).toBe('Return to your quote');
+    expect(JourneySchema.parse(plan)).toBeTruthy();
+    for (const key of STRATEGY_KEYS) expect(JourneySchema.safeParse(journeyFor(key, 'general', 'Harbour Insurance', 'insurance')).success).toBe(true);
+  });
+
+  it('builds drafts with industry guide steps, legal line and the website description', () => {
+    const pack = packFor(harbour);
+    const story = pack.templates.find((t) => t.id === 'JB-GENERAL-RETENTION-INITIAL-STORY')!;
+    expect(story.email!.headline).toBe('Your Harbour Insurance Renewal Is Coming Up');
+    expect(story.email!.intro).toContain('Harbour Insurance protects homes and cars across Australia.');
+    expect(story.email!.intro).toContain('get a quote on www.harbour-insurance.example');
+    expect(story.email!.legal).toContain('Product Disclosure Statement');
+    const guide = pack.templates.find((t) => t.id === 'JB-GENERAL-ENGAGEMENT-INITIAL-GUIDE')!;
+    expect(guide.email!.bullets).toContain('Check what is and is not covered');
+    for (const t of pack.templates) if (t.email) expect(EmailContentSchema.safeParse(t.email).success).toBe(true);
+  });
+
+  it('uses the website colours (readable under white text) and logo in emails', async () => {
+    // Loaded by path so the server typecheck (no DOM types) does not follow it into the browser engine.
+    const engine = '../../src/utils/rplEngine';
+    const { buildEmailRpl, renderRpl } = await import(/* @vite-ignore */ engine);
+    const { readableUnderWhite } = await import('../../src/content/brand');
+    const pack = packFor(harbour);
+    const kit = pack.brand(harbour);
+    expect(kit.colors!.primary).toBe(readableUnderWhite('#0e7c86'));
+    expect(kit.domain).toBe('harbour-insurance.example');
+    const story = pack.templates.find((t) => t.id === 'JB-GENERAL-ENGAGEMENT-INITIAL-STORY')!;
+    const html = renderRpl(buildEmailRpl(story.email!, { mode: 'rpl', brand: kit }), pack.profiles[0]!.data);
+    expect(html).toContain(`linear-gradient(135deg,${kit.colors!.primary},${kit.colors!.accent})`);
+    expect(html).not.toContain('#1e1b4b');
+    expect(html).toContain('<img src="data:image/png;base64,iVBORw0KGgo=" alt="Harbour Insurance"');
+    // A light brand colour (yellow) is darkened so white hero text stays readable.
+    const yellow = readableUnderWhite('#ffd400');
+    const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+    expect(1.05 / (lum(yellow) + 0.05)).toBeGreaterThanOrEqual(4.5);
+    // Endeavour Group and Amil Dental keep their own kits.
+    expect(packFor({ name: 'Endeavour Group', brand: { profile: harbour.brand.profile } } as unknown as Account).brand({ name: 'Endeavour Group', brand: { profile: harbour.brand.profile } } as unknown as Account).colors).toBeNull();
+  });
+});

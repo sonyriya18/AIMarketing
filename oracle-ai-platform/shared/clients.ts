@@ -21,6 +21,10 @@ export interface Brand {
   /** Second brand colour (buttons, highlights) for client-branded emails and screens. */
   accent?: string;
   logos?: { primary?: string; secondary?: string; onDark?: string };
+  /** Where the logo was read from on the official website (emails sent from Oracle need a link). */
+  logoSource?: string;
+  /** The industry the official website describes (chooses journeys, wording and recommendations). */
+  industry?: import("./industry").IndustryKey;
   website?: string;
   links?: BrandLink[];
   /** The client's own Oracle application addresses (tenant login pages). Empty until configured. */

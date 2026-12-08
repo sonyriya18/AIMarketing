@@ -11,6 +11,7 @@
 import type { RecordData, Source } from "../shared/catalog";
 import type { Brand } from "../shared/clients";
 import { clientLinks, linkUrl } from "../shared/email-kit";
+import { industryProfile, named } from "../shared/industry";
 import { consentState, masterProfiles } from "./studio";
 import { matchingMasters, type Definition } from "./modules/unity";
 import { callModel, parseJson, type Document } from "./ai";
@@ -304,6 +305,49 @@ function copyFor(b: Brand, _goal: GoalId) {
     about = page(/about|who we are|company/i, 3);
   const summary = b.summary?.replace(/\s+/g, " ").trim();
   const short = summary && summary.length > 200 ? summary.slice(0, 197).replace(/\s+\S*$/, "") + "…" : summary;
+  // The industry the website describes (insurance, banking, retail ...) gives the wording.
+  const ind = industryProfile(b.industry);
+  if (ind.key !== "general") {
+    const steps = ind.guide.map((g, i) => (i ? g.charAt(0).toLowerCase() + g.slice(1) : g));
+    return {
+      welcome: [
+        `Welcome to ${name}`,
+        short || `Thanks for joining us. Explore ${ind.offering} from ${name}.`,
+        main ? `Explore ${main.label}` : "Get started",
+        main?.key || "",
+      ],
+      follow: [
+        `Your ${name} guide to ${ind.offering}`,
+        `${steps[0]}, ${steps[1]} and ${steps[2]}.`,
+        second ? `See ${second.label}` : "Read the guide",
+        second?.key || "",
+      ],
+      reminder: [
+        named(ind.journeys.reengage[0], name),
+        `Take another look at ${ind.offering} from ${name} and ${ind.action} on the official website.`,
+        ind.journeys.revenue[4],
+        main?.key || "",
+      ],
+      event: [
+        `You are invited: ${named(ind.samples.events[0], name)}`,
+        `Join the ${name} team to learn about ${ind.offering}, with time for your questions.`,
+        contact ? "Contact us to attend" : "Register now",
+        contact?.key || "",
+      ],
+      proof: [
+        `Why ${ind.people} choose ${name}`,
+        short || `A short look at ${ind.offering} from ${name} and how it helps.`,
+        about ? `About ${name}` : "Learn more",
+        about?.key || "",
+      ],
+      sales: [
+        "Talk to our team",
+        `Questions about ${ind.offering}? The ${name} team is ready to help.`,
+        contact ? contact.label : "Contact us",
+        contact?.key || "",
+      ],
+    };
+  }
   return {
     welcome: [
       `Welcome to ${name}`,
@@ -901,6 +945,9 @@ export function activationActions(p: ActivationPlan, brand: Brand) {
     actions.push(
       "Use LGPD-compliant consent only, and copy any plan or price from the official website with its terms.",
     );
+  // Other accounts: the audience advice for the industry the website describes.
+  if (!brand.template && brand.displayName)
+    actions.splice(Math.min(actions.length, 6), 0, industryProfile(brand.industry).tips.audience);
   return actions.slice(0, 7);
 }
 
@@ -1227,6 +1274,9 @@ export function ruleFixes(
     out.push(
       "Explain waiting periods (carências) and coverage simply where people choose a plan.",
     );
+  const webTip = industryProfile(brand.industry).tips.web;
+  if (!brand.template && brand.displayName && !out.includes(webTip))
+    out.splice(Math.min(out.length, 3), 0, webTip);
   return out.slice(0, 4);
 }
 

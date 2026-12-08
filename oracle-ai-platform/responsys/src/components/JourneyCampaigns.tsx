@@ -27,7 +27,10 @@ export function JourneyCampaigns({ flow, journey, account, pack, campaign, templ
   onCampaign: (id: string) => void; onTemplate: (id: string) => void;
   offerControl?: React.ReactNode;
 }) {
-  const preview = useMemo(() => template?.email ? renderRpl(buildEmailRpl(template.email, { mode: 'rpl', preferencesLink: true, brand: pack.brand(account) }), pack.profiles[0]!.data) : '', [template, pack, account]);
+  const kit = useMemo(() => pack.brand(account), [pack, account]);
+  const preview = useMemo(() => template?.email ? renderRpl(buildEmailRpl(template.email, { mode: 'rpl', preferencesLink: true, brand: kit }), pack.profiles[0]!.data) : '', [template, pack, kit]);
+  // Other accounts: template cards use the colours read from the account's own website.
+  const cardStyle = journey.business === 'general' && kit.colors ? { background: `linear-gradient(90deg, ${kit.colors.primary}, ${kit.colors.accent})` } : undefined;
   const conditions = conditionObjects(flow, journey);
   const campaigns = campaignObjects(flow, journey);
   const otherObjects = programObjects(flow).filter((node) => !node.conditionGroup && node.type !== 'email');
@@ -66,7 +69,7 @@ export function JourneyCampaigns({ flow, journey, account, pack, campaign, templ
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-4 mt-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 content-start gap-3">
           {templates.map((item) => <button key={item.id} type="button" data-template={item.id} aria-pressed={item.id === template?.id} onClick={() => onTemplate(item.id)} className={`rounded-xl border-2 overflow-hidden text-left ${item.id === template?.id ? 'border-violet-600 shadow-md' : 'border-[#ece6df]'}`}>
-            <div className={`relative h-28 p-4 overflow-hidden ${journey.business === 'dental' ? 'bg-gradient-to-r from-[#461bff] to-[#00adff]' : journey.business === 'liquor' ? 'bg-gradient-to-r from-[#14364a] to-[#2f7d8c]' : 'bg-[#243551]'} text-white`}>
+            <div className={`relative h-28 p-4 overflow-hidden ${journey.business === 'dental' ? 'bg-gradient-to-r from-[#461bff] to-[#00adff]' : journey.business === 'liquor' ? 'bg-gradient-to-r from-[#14364a] to-[#2f7d8c]' : 'bg-[#243551]'} text-white`} style={cardStyle}>
               {item.email?.heroImage && <img alt="" src={item.email.heroImage} className="absolute inset-0 w-full h-full object-cover opacity-25" />}
               <span className="relative block text-[10px] uppercase font-bold">{account.name}</span>
               <span className="relative block mt-2 text-sm font-bold">{item.email?.headline}</span>

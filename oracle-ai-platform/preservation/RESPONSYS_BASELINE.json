@@ -1,7 +1,7 @@
 {
  "created": "2026-12-07T12:24:03.751Z",
  "protectedDir": "AIMarketing",
- "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content and Period dates on 2026-12-08 at the user's request (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
+ "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content, Period dates, and website colours, logo, industry journeys and strategies for Other accounts on 2026-12-08 at the user's request (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
  "excludedDirs": [
   "node_modules",
   ".git",
@@ -22,7 +22,7 @@
   "/^responsys_credentials\\.env$/",
   "/^config\\/responsys-credentials\\.json$/"
  ],
- "file_count": 186,
+ "file_count": 188,
  "files": [
   {
    "path": ".env.example",
@@ -366,8 +366,8 @@
   },
   {
    "path": "server/modules/identity/routes.ts",
-   "bytes": 17492,
-   "sha256": "3f61f338cd9093c7fb24dda98804463f88bb36925d34c94cd8cd02fec24a3231"
+   "bytes": 18547,
+   "sha256": "a58431fa709340bef254b2ba0904dd0edcec00745ff56bf5b27fc1d463b6de08"
   },
   {
    "path": "server/modules/imports/formats.ts",
@@ -406,8 +406,8 @@
   },
   {
    "path": "server/modules/insights/business-strategies.ts",
-   "bytes": 4242,
-   "sha256": "58b004f786d7c30fa2beee15040d7d8365d26c4abd64c361305c1e1c69bf520e"
+   "bytes": 5865,
+   "sha256": "319d01e44aab6bc8367e0d6efd9d02f0179b946a609f3f873c950492f71d8b19"
   },
   {
    "path": "server/modules/insights/business.ts",
@@ -416,13 +416,13 @@
   },
   {
    "path": "server/modules/insights/routes.ts",
-   "bytes": 12792,
-   "sha256": "055080ac111255f1202ba411ecbd094f19f4cbf8de5b222e159571a9dfef55f6"
+   "bytes": 13634,
+   "sha256": "86d62cb84dd2fe17b64250186e9ebbc7f530722242d2ad6bd6066226d08acac8"
   },
   {
    "path": "server/modules/insights/summary.ts",
-   "bytes": 35132,
-   "sha256": "53118ba1d965d6741bd7dc2a930ccf322022209bc50835a41ed6e6fbe5bb5dbf"
+   "bytes": 35235,
+   "sha256": "452172d476068cb3ff7c05932d2f3b90f0779e3afe0291d99e2dd9f8722edca3"
   },
   {
    "path": "server/modules/reports/build.ts",
@@ -490,6 +490,11 @@
    "sha256": "b7be4ae862982b3d8ca7a06fa2d8bdd48c13e91b42e3e9a57ff81f99bffc7ff8"
   },
   {
+   "path": "shared/business/industry.ts",
+   "bytes": 43967,
+   "sha256": "6974050b246c9c69a5d1e633c6bda6b24f0a719b68126f4e0352e3ee5100ea50"
+  },
+  {
    "path": "shared/business/offers.ts",
    "bytes": 705,
    "sha256": "0950a757523211cae69ff876052ace0de117c56444cedf9557ab9f4aa8276bfc"
@@ -536,8 +541,8 @@
   },
   {
    "path": "shared/scenario/journeys.ts",
-   "bytes": 19787,
-   "sha256": "9596d2a1809fec517ff0cc6e21199d9feb415b4b7199d81460086f5aeebe43d4"
+   "bytes": 18814,
+   "sha256": "91c03881d9a6d82835ab1c2f4c4074a4ae82e1cdc32fd2f9b2d87781f0f64edd"
   },
   {
    "path": "shared/scenario/send-time.ts",
@@ -646,8 +651,8 @@
   },
   {
    "path": "src/components/JourneyCampaigns.tsx",
-   "bytes": 9012,
-   "sha256": "8e8daa949241bf47a954306c2f029bdb0913fe1023e9b0b94d3268f69599716a"
+   "bytes": 9332,
+   "sha256": "a415ca692f3fe68ad156c934df8809024905d9f7da3959e9350d7089aca6907d"
   },
   {
    "path": "src/components/NewCampaignModal.tsx",
@@ -686,8 +691,8 @@
   },
   {
    "path": "src/components/WhatIfSimulator.tsx",
-   "bytes": 60680,
-   "sha256": "d1cb06973b870a4a148c376e352edeec4837cf2d53d9fe49d67d147119a093d6"
+   "bytes": 61427,
+   "sha256": "1c801a0321e041129c5be1ec910b838a19b3011def3ef4017fa4e64a9c907bee"
   },
   {
    "path": "src/components/ui.tsx",
@@ -696,18 +701,18 @@
   },
   {
    "path": "src/content/brand.ts",
-   "bytes": 2104,
-   "sha256": "1c1a4e12a653bafb9d824ab63347dd90ddb608f5653d93a9ad947cb3467586f8"
+   "bytes": 4150,
+   "sha256": "b141cd8e9488084c7da336b586a103d837ac3e409970b969fdf78f70c84b39ff"
   },
   {
    "path": "src/content/journeyTemplates.ts",
-   "bytes": 11322,
-   "sha256": "3b98f87f4213fa7f42d5e85398784e5f4f615062cbe14ac91808bf0c38bb0997"
+   "bytes": 12689,
+   "sha256": "058f9fa19b8587b0366d74fe2d923d2e3829ad64924d77b0c9f1affa75aab3c5"
   },
   {
    "path": "src/content/packs.ts",
-   "bytes": 12707,
-   "sha256": "ab2cc37293bdd24a6a1744efba2b11379846bacf3f2d7851d5972367cc4e2a0f"
+   "bytes": 12910,
+   "sha256": "d2e2846ad5bf47459d79384743fad69b3d40772b6b514194ea3725c8fc082aeb"
   },
   {
    "path": "src/data/amilTemplates.ts",
@@ -771,8 +776,8 @@
   },
   {
    "path": "src/lib/queries.ts",
-   "bytes": 7075,
-   "sha256": "849629bd5cc19330a5325ed2f5e6fad30f4919e12fbca64aa0be5b795984b5ed"
+   "bytes": 7094,
+   "sha256": "ed4ce55b286f50be07bd9ca76585978d15bc58615a38bc69494c37a6c9937fba"
   },
   {
    "path": "src/lib/recommendations.ts",
@@ -781,8 +786,8 @@
   },
   {
    "path": "src/lib/types.ts",
-   "bytes": 3313,
-   "sha256": "8dcc9b3f2fe1f750ec982fe86795795eeb9d3c0d3920b515cebe1b15114bc971"
+   "bytes": 3599,
+   "sha256": "8758f7c6750de1362812b162a9050193e215b14bdf06d7d50d06240cb9e9f1ab"
   },
   {
    "path": "src/main.tsx",
@@ -796,8 +801,8 @@
   },
   {
    "path": "src/utils/rplEngine.ts",
-   "bytes": 23646,
-   "sha256": "7a53de0c289f97021019c17c370bfb89e9df54bed7b8e1cbd7df02d70373c806"
+   "bytes": 24022,
+   "sha256": "f77637b7b00a2d7f39ba847c9c0e6c5c5606522a4f3b433cf659442af16d0b32"
   },
   {
    "path": "tests/contract/responsys.test.ts",
@@ -895,9 +900,14 @@
    "sha256": "2c1c3cdd82239a2073cc03c55fad61dd9787187e2b7f789b458e0fd10f038c85"
   },
   {
+   "path": "tests/unit/industry-strategies.test.ts",
+   "bytes": 1370,
+   "sha256": "b8f3d229aac7742e928677c94fa8e18d28b283f123e051452237888a73a1ad0a"
+  },
+  {
    "path": "tests/unit/journeys.test.ts",
-   "bytes": 7109,
-   "sha256": "d61129f1913e63753c44f2059c46d3a1ce9921465eec359ed93728b09e23d9a7"
+   "bytes": 10721,
+   "sha256": "0eeace7b4d3651face12d40ded53c82f5cc21487db5690ae5d03250926a0c0cc"
   },
   {
    "path": "tests/unit/metrics.test.ts",

@@ -101,7 +101,7 @@ export interface PageSummary {
   /** Simulator only: the AI's strategy pick for this period, checked against the facts. */
   strategyPick?: { strategyKey: StrategyKey; name: string; reason: string; factIds: string[] } | null;
   businessContext?: { status: 'ready' | 'unavailable' | 'not_configured'; website: string | null; checkedAt: string; message: string; sources: { url: string; text: string }[]; offers?: import('../../shared/business/offers').WebsiteOffer[] };
-  businessStrategies?: { strategyKey: StrategyKey; name: string; reason: string; goal: string; actions: string[]; factIds: string[]; generator?: 'ai' | 'rule_based' }[];
+  businessStrategies?: { strategyKey: StrategyKey; name: string; reason: string; goal: string; actions: string[]; factIds: string[]; generator?: 'ai' | 'rule_based'; industry?: string }[];
   cached?: boolean;
 }
 

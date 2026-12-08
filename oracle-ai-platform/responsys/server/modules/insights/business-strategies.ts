@@ -1,4 +1,10 @@
 import type { BusinessStrategy, Fact } from './summary';
+import { industryProfile, named } from '../../../shared/business/industry';
+
+/** The fact that carries the account profile the platform read from the official website. */
+export const PROFILE_FACT_ID = 'business:profile';
+
+const SIGNAL: Record<BusinessStrategy['strategyKey'], RegExp> = { engagement: /click|open/i, revenue: /conver|revenue|click/i, welcome: /open|click|deliver/i, retention: /unsubscribe|complaint|click/i, reengage: /open|click/i, hygiene: /bounce|deliver|unsubscribe/i, cart: /conver|click/i, winback: /open|click/i };
 
 /** Explicit, website-grounded playbooks remain available when the AI omits or rejects its strategy list. */
 export function businessPlaybooks(facts: Fact[]): BusinessStrategy[] {
@@ -6,7 +12,19 @@ export function businessPlaybooks(facts: Fact[]): BusinessStrategy[] {
   // Detect the sector from retrieved content, not the account name or URL.
   const dental = website.find((f) => /\b(dental|dentist\w*|odontol[oó]g\w*|odontologia)\b/i.test(f.text.replace(/^Official website[^\n]*\n/, '').replace(/https?:\/\/\S+/g, '')));
   const report = facts.filter((f) => !['business', 'limits'].includes(f.section));
-  if (!dental || !report.length) return [];
+  if (!report.length) return [];
+  if (!dental) {
+    // Other accounts: strategies for the industry the platform read from the official website.
+    const profile = website.find((f) => f.id === PROFILE_FACT_ID);
+    const key = profile?.text.match(/\bIndustry key: ([a-z]+)\b/)?.[1];
+    const name = profile?.text.match(/^Official website profile for (.{1,80}?) \(read by the platform\)/)?.[1];
+    if (!profile || !key || !name) return [];
+    const ind = industryProfile(key);
+    return ind.strategies.map((plan) => {
+      const fact = report.find((f) => ['attention', 'weaknesses'].includes(f.section) && SIGNAL[plan.key].test(f.text)) ?? report.find((f) => SIGNAL[plan.key].test(f.text)) ?? report[0]!;
+      return { strategyKey: plan.key, name: plan.name, goal: named(plan.goal, name), actions: plan.actions.map((a) => named(a, name)), reason: `Proposed for ${name}, ${/^[aeiou]/i.test(ind.label) ? 'an' : 'a'} ${ind.label.toLowerCase()} business according to its official website. Report signal: ${fact.text.slice(0, 160)}`, factIds: [profile.id, fact.id], generator: 'rule_based', industry: ind.label };
+    });
+  }
   const hasPlans = /\b(plan[os]*|enroll\w*|contrata\w*)\b/i.test(dental.text);
   const enrollment = /\bonline\b|enroll\w*|contrata\w*/i.test(dental.text);
   const evidence = (pattern: RegExp) => report.find((f) => ['attention', 'weaknesses'].includes(f.section) && pattern.test(f.text)) ?? report.find((f) => pattern.test(f.text)) ?? report[0]!;

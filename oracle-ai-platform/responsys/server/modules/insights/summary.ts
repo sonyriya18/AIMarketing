@@ -73,6 +73,8 @@ export interface BusinessStrategy extends StrategyPick {
   goal: string;
   actions: string[];
   generator?: 'ai' | 'rule_based';
+  /** Rule-based plans for Other accounts: the industry they were written for. */
+  industry?: string;
 }
 
 interface SectionSpec {

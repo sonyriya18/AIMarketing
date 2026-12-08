@@ -138,7 +138,7 @@ export const PACKS: Record<PackId, ContentPack> = {
       t('AM-BIZ-PUSH-INFO', 'Dental information push', 'WebPush', 'promo', 'Official dental-plan information', { push: { title: 'Explore Amil Dental information', body: 'Review official dental-plan information for your next step.', link: 'DENTAL_PLANS', button1: 'Explore', button2: '', imageUrl: '' } }),
     ],
     images: AMIL_IMAGES, profiles: STARTER_PROFILES, tokens: STARTER_TOKENS,
-    brand: (a) => ({ ...neutralBrand('Amil Dental', { ...a.brand, domain: a.brand.domain || 'amildental.com.br' }), wordmark: ['amil', ' dental'], name: 'Amil Dental', memberAreaLabel: null }),
+    brand: (a) => ({ ...neutralBrand('Amil Dental', { ...a.brand, domain: a.brand.domain || 'amildental.com.br' }), wordmark: ['amil', ' dental'], name: 'Amil Dental', memberAreaLabel: null, colors: null, logo: null }),
   },
   endeavour_business: {
     id: 'endeavour_business', version: 'endeavour-group-journeys-2026-12-08.1', label: 'Endeavour Group business templates',
@@ -148,7 +148,7 @@ export const PACKS: Record<PackId, ContentPack> = {
       t('EG-BIZ-PUSH-NEWS', 'News push', 'WebPush', 'promo', 'Opted-in subscribers with push consent', { push: { title: 'News from Endeavour Group', body: 'Read the latest updates from our stores, hotels and people.', link: 'EG_NEWS', button1: 'Read', button2: '', imageUrl: '' } }),
     ],
     images: STARTER_IMAGES, profiles: STARTER_PROFILES, tokens: STARTER_TOKENS,
-    brand: (a) => ({ ...neutralBrand('Endeavour Group', { ...a.brand, domain: a.brand.domain || 'endeavourgroup.com.au' }), wordmark: ['endeavour', ' group'], name: 'Endeavour Group', memberAreaLabel: null }),
+    brand: (a) => ({ ...neutralBrand('Endeavour Group', { ...a.brand, domain: a.brand.domain || 'endeavourgroup.com.au' }), wordmark: ['endeavour', ' group'], name: 'Endeavour Group', memberAreaLabel: null, colors: null, logo: null }),
   },
 };
 
@@ -173,10 +173,11 @@ const starterCache = new Map<string, ContentPack>();
 function starterFor(account: Account): ContentPack {
   let host: string | undefined;
   try { host = new URL(businessWebsite(account) || '').hostname; } catch { /* no website yet */ }
-  const cacheKey = `${account.name}|${host || ''}`;
+  const profile = account.brand?.profile;
+  const cacheKey = `${account.name}|${host || ''}|${profile?.industry || ''}|${profile?.summary || ''}`;
   let pack = starterCache.get(cacheKey);
   if (!pack) {
-    pack = { ...PACKS.starter, templates: [...STARTER_TEMPLATES, ...journeyEmailTemplates('general', { name: account.name, host })] };
+    pack = { ...PACKS.starter, templates: [...STARTER_TEMPLATES, ...journeyEmailTemplates('general', { name: account.name, host, industry: profile?.industry, summary: profile?.summary })] };
     if (starterCache.size > 20) starterCache.clear();
     starterCache.set(cacheKey, pack);
   }

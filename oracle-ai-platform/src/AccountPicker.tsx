@@ -15,6 +15,7 @@ import {
   type Session,
 } from "../shared/catalog";
 import { CLIENT_TEMPLATES, SECTOR_LABEL, type Brand } from "../shared/clients";
+import { INDUSTRIES, type IndustryKey } from "../shared/industry";
 
 const CHOSEN_KEY = "oap.accountChosen";
 /** Remembers, for this browser tab only, that an account was chosen after signing in. */
@@ -210,6 +211,7 @@ export function AccountPicker({
   const [form, setForm] = useState({
     name: "",
     website: "",
+    industry: "",
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     currency: "USD",
   });
@@ -326,6 +328,7 @@ export function AccountPicker({
             brand: {
               displayName: name,
               sector: "general",
+              ...(form.industry ? { industry: form.industry } : {}),
               timezone: form.timezone.trim() || "UTC",
               currency: form.currency.trim().toUpperCase() || "USD",
               responsysAccount: name,
@@ -408,7 +411,9 @@ export function AccountPicker({
               <div className="chips">
                 {preview.brand?.sector && (
                   <span className="chip">
-                    {SECTOR_LABEL[preview.brand.sector]}
+                    {preview.brand.sector === "general" && preview.brand.industry
+                      ? INDUSTRIES[preview.brand.industry].label
+                      : SECTOR_LABEL[preview.brand.sector]}
                   </span>
                 )}
                 {preview.brand?.website && (
@@ -463,6 +468,22 @@ export function AccountPicker({
                 placeholder="https://www.example.com/"
                 onChange={(e) => setForm({ ...form, website: e.target.value })}
               />
+            </Field>
+            <Field
+              label="Industry"
+              hint="Chooses the journeys, wording and recommendations. Leave it on automatic to read it from the website."
+            >
+              <select
+                value={form.industry}
+                onChange={(e) => setForm({ ...form, industry: e.target.value })}
+              >
+                <option value="">Automatic (from the website)</option>
+                {(Object.keys(INDUSTRIES) as IndustryKey[]).map((k) => (
+                  <option key={k} value={k}>
+                    {INDUSTRIES[k].label}
+                  </option>
+                ))}
+              </select>
             </Field>
             <div className="form-row">
               <Field

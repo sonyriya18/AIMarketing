@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { STRATEGY_KEYS, type StrategyKey } from './strategies';
 import { WebsiteOfferSchema } from '../business/offers';
+import { industryProfile, named } from '../business/industry';
 
 export const RESPONSYS_FIELDS_SOURCE = 'https://docs.oracle.com/en/cloud/saas/marketing/responsys-user/List_SystemFields.htm';
 const ConditionSchema = z.object({ field: z.string().max(120), condition: z.string().max(220), purpose: z.string().max(240), source: z.enum(['standard', 'custom', 'activity']) }).strict();
@@ -65,28 +66,21 @@ const GENERAL: Record<StrategyKey, [string, string, string, string]> = {
   winback: ['Explore What Is Available Today', 'A Guide to Returning', 'Invite verified former customers with current consent to revisit the offering.', 'Offer a useful guide to eligible contacts who have not converted.'],
 };
 
-/** General accounts: the same journeys in the account's own name (from the business it was set up for). */
-function generalCopy(key: StrategyKey, name?: string): [string, string, string, string] {
+/**
+ * General accounts: journeys in the account's own name, worded for the industry the platform read
+ * from its official website (insurance, banking, retail ...). Returns
+ * [initial, follow-up, purpose, follow-up purpose, call to action].
+ */
+function generalCopy(key: StrategyKey, name?: string, industry?: string): [string, string, string, string, string] {
   const n = name?.normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, 80);
-  if (!n) return GENERAL[key];
-  const g = GENERAL[key];
-  const named: Record<StrategyKey, [string, string, string, string]> = {
-    engagement: [`Discover What ${n} Offers`, `Your ${n} Guide for the Next Step`, `Introduce the ${n} offering from its official website with one clear action.`, g[3]],
-    revenue: [`Explore Your Options With ${n}`, `Help Choosing Your Next Step With ${n}`, `Guide qualified, opted-in prospects toward the official ${n} offering.`, g[3]],
-    welcome: [`Welcome to ${n}`, `Your ${n} Getting-Started Checklist`, `Help verified new ${n} customers get started.`, g[3]],
-    retention: [`Useful ${n} Resources for You`, `${n} Support and Communication Preferences`, `Share ${n} resources with verified customers who have requested support.`, g[3]],
-    hygiene: [`Choose the ${n} Updates You Want`, `Confirm Your ${n} Communication Choices`, g[2], g[3]],
-    reengage: [`Rediscover ${n}`, `Would You Like to Stay in Touch With ${n}?`, `Invite consented inactive contacts to revisit the official ${n} offering.`, g[3]],
-    cart: [`Continue Where You Left Off at ${n}`, `Help Completing Your Next Step With ${n}`, g[2], g[3]],
-    winback: [`See What Is New at ${n}`, `A Guide to Returning to ${n}`, `Invite verified former ${n} customers with current consent to revisit the offering.`, g[3]],
-  };
-  return named[key].map((v) => v.slice(0, 220)) as [string, string, string, string];
+  if (!n) return [...GENERAL[key], 'Explore your options'];
+  return industryProfile(industry).journeys[key].map((v) => named(v, n).slice(0, 220)) as [string, string, string, string, string];
 }
 
-export function journeyFor(strategyKey: StrategyKey, business: 'dental' | 'general' | 'liquor', businessName?: string): JourneyPlan {
+export function journeyFor(strategyKey: StrategyKey, business: 'dental' | 'general' | 'liquor', businessName?: string, industry?: string): JourneyPlan {
   // Endeavour Group uses its own recipes through the same business-specific path as dental.
   const recipe = business === 'liquor' ? LIQUOR[strategyKey] : DENTAL[strategyKey];
-  const generic = generalCopy(strategyKey, businessName);
+  const generic = generalCopy(strategyKey, businessName, industry);
   const dental = business !== 'general';
   const first = dental ? recipe.first : generic[0], next = dental ? recipe.next : generic[1];
   const custom = (field: string, condition: string, purpose: string): JourneyCondition => ({ field, condition, purpose, source: 'custom' });
@@ -110,7 +104,7 @@ export function journeyFor(strategyKey: StrategyKey, business: 'dental' | 'gener
       custom(dental ? recipe.excludeField : 'PET_CUSTOMER.JOURNEY_GOAL_COMPLETED', dental ? recipe.excludeValue : "= 'Y'", 'Exclude contacts who have met the goal or are not eligible for this journey.'),
     ],
     campaigns: [
-      { id: `${business}-${strategyKey}-initial`, role: 'initial', name: first, purpose: dental ? recipe.goal : generic[2], subject: first, cta: dental ? recipe.cta : 'Explore your options', link: dental ? recipe.link : 'MAIN_CTA' },
+      { id: `${business}-${strategyKey}-initial`, role: 'initial', name: first, purpose: dental ? recipe.goal : generic[2], subject: first, cta: dental ? recipe.cta : generic[4], link: dental ? recipe.link : 'MAIN_CTA' },
       { id: `${business}-${strategyKey}-follow-up`, role: 'follow_up', name: next, purpose: dental ? recipe.follow : generic[3], subject: next, cta: dental ? (strategyKey === 'hygiene' || strategyKey === 'retention' ? 'Review your preferences' : business === 'liquor' ? 'View your guide' : 'View the helpful guide') : 'View your guide', link: dental ? (strategyKey === 'hygiene' || strategyKey === 'retention' ? 'PREFERENCES' : recipe.link) : 'FOLLOW_UP' },
     ],
   };

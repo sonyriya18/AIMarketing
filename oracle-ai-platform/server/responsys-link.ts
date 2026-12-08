@@ -308,9 +308,10 @@ export async function prepareResponsys(
 
   // 3. The company's business account.
   const accounts = await manager("GET", "/accounts");
-  const list: { id: string; name: string }[] = Array.isArray(accounts.data)
+  const list: { id: string; name: string; brand?: Record<string, any> }[] = Array.isArray(accounts.data)
     ? accounts.data
     : [];
+  const profile = responsysProfile(brand);
   const wanted = (
     brand.responsysAccount ||
     brand.displayName ||
@@ -324,9 +325,14 @@ export async function prepareResponsys(
       name: wanted.slice(0, 120),
       timezone: brand.timezone || "UTC",
       currency: brand.currency || "USD",
-      ...(brand.responsysWebsite || brand.website
+      ...(brand.responsysWebsite || brand.website || profile
         ? {
-            brand: { officialWebsite: brand.responsysWebsite || brand.website },
+            brand: {
+              ...(brand.responsysWebsite || brand.website
+                ? { officialWebsite: brand.responsysWebsite || brand.website }
+                : {}),
+              ...(profile ? { profile } : {}),
+            },
           }
         : {}),
     });
@@ -351,6 +357,25 @@ export async function prepareResponsys(
     });
     if (renamed.status < 300 && renamed.data?.id) account = renamed.data;
   }
+  // Other accounts: keep the Responsys account's profile (industry, colours, logo, pages) in step
+  // with what the platform read from the official website, so its emails and journeys follow it.
+  if (
+    account &&
+    canManage &&
+    profile &&
+    stable(account.brand?.profile) !== stable(profile)
+  ) {
+    const website =
+      brand.responsysWebsite || brand.website || account.brand?.officialWebsite;
+    const updated = await manager("PATCH", `/accounts/${account.id}`, {
+      brand: {
+        ...(account.brand || {}),
+        ...(website ? { officialWebsite: website } : {}),
+        profile,
+      },
+    });
+    if (updated.status < 300 && updated.data?.id) account = updated.data;
+  }
   if (account) {
     result.account = account.id;
     if (company.rsAccount !== account.id)
@@ -371,6 +396,56 @@ export async function prepareResponsys(
         "This person could not be added to the company's Responsys workspace";
   }
   return result;
+}
+
+/** JSON with sorted keys (Postgres jsonb does not keep key order). */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object")
+    return `{${Object.keys(v as object)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stable((v as any)[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(v ?? null);
+}
+
+/**
+ * What Responsys needs to brand an Other account: the industry, colours, logo, description and
+ * main pages the platform read from the official website. Client templates (Endeavour Group,
+ * Amil Dental) have their own content in Responsys and send nothing.
+ */
+export function responsysProfile(brand: Brand) {
+  if (brand.template) return undefined;
+  const hex = (v?: string) =>
+    v && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined;
+  const logoOk = (v?: string) =>
+    v &&
+    v.length <= 300_000 &&
+    /^(https:\/\/[^\s"'<>]+|data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[a-z0-9+/=]+)$/i.test(v)
+      ? v
+      : undefined;
+  const pages = (brand.links || [])
+    .filter((l) => /^https:\/\/[^\s"'<>]+$/i.test(l.url) && l.url.length <= 500 && l.label?.trim())
+    .slice(0, 8)
+    .map((l) => ({ label: l.label.trim().slice(0, 60), url: l.url }));
+  const out = {
+    industry: brand.industry || "general",
+    primaryColor: hex(brand.color),
+    accentColor: hex(brand.accent),
+    logo: logoOk(brand.logos?.primary) || logoOk(brand.logoSource),
+    summary: brand.summary?.replace(/\s+/g, " ").trim().slice(0, 600) || undefined,
+    pages: pages.length ? pages : undefined,
+  };
+  return Object.fromEntries(
+    Object.entries(out).filter(([, v]) => v !== undefined),
+  ) as {
+    industry: string;
+    primaryColor?: string;
+    accentColor?: string;
+    logo?: string;
+    summary?: string;
+    pages?: { label: string; url: string }[];
+  };
 }
 
 /** Where to send the browser after sign-in: straight to the account's Summary when known. */

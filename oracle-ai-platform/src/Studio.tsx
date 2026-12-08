@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useClientBrand, useLogoData, sectorLegal } from "./Brand";
 import { ActivationPanel, JourneyWhatIf, NurtureBuilder } from "./Advanced";
 import type { Brand } from "../shared/clients";
+import { industryProfile, named } from "../shared/industry";
 import {
   clientLinks,
   emailThemes,
@@ -1098,19 +1099,76 @@ function clientStarters(b: Brand): Record<string, Starter & { label: string }> {
       },
     };
   if (!b.displayName || !b.website) return {};
+  // Other accounts: emails for the industry the official website describes, with its own pages.
+  const n = b.displayName;
+  const ind = industryProfile(b.industry);
+  const x = (v: string) => named(v, n);
+  const site = b.website;
+  const pages = (b.links || []).filter(
+    (l) => /^https:\/\//i.test(l.url) && l.url.replace(/\/$/, "") !== site.replace(/\/$/, ""),
+  );
+  const two: Omit<Block, "id">[] =
+    pages.length >= 2
+      ? [
+          {
+            type: "columns",
+            text: `${pages[0].label}\nSee ${pages[0].label.toLowerCase()} on the official website.`,
+            url: pages[0].url,
+            text2: `${pages[1].label}\nSee ${pages[1].label.toLowerCase()} on the official website.`,
+            url2: pages[1].url,
+          },
+        ]
+      : [];
+  const about = b.summary || `Explore ${ind.offering} from ${n}.`;
+  const legal: Omit<Block, "id">[] = ind.legal ? [{ type: "text", text: ind.legal, url: "" }] : [];
   return {
     client: {
-      label: `${b.displayName} email`,
-      subject: `News from ${b.displayName}`,
+      label: `${n} – news`,
+      subject: `News from ${n}`,
       preheader: b.summary || "Our latest update.",
       blocks: [
-        { type: "heading", text: `News from ${b.displayName}`, url: "" },
+        { type: "heading", text: `News from ${n}`, url: "" },
+        { type: "text", text: b.summary || "Here is our latest update.", url: "" },
+        ...two,
+        { type: "button", text: "Visit our website", url: site },
+      ],
+    },
+    "client-explore": {
+      label: `${n} – ${ind.offering}`,
+      subject: x(ind.journeys.engagement[0]),
+      preheader: about,
+      blocks: [
+        { type: "heading", text: x(ind.journeys.engagement[0]), url: "" },
+        { type: "text", text: about, url: "" },
+        { type: "bullets", text: ind.guide.join("\n"), url: "" },
+        { type: "button", text: ind.journeys.engagement[4], url: pages[0]?.url || site },
+        ...legal,
+      ],
+    },
+    "client-welcome": {
+      label: `${n} – welcome`,
+      subject: x(ind.journeys.welcome[0]),
+      preheader: `Where to start with ${n}.`,
+      blocks: [
+        { type: "heading", text: x(ind.journeys.welcome[0]), url: "" },
+        { type: "text", text: `Thank you for choosing ${n}. Here is where to start.`, url: "" },
+        ...two,
+        { type: "button", text: ind.journeys.welcome[4], url: site },
+      ],
+    },
+    "client-retention": {
+      label: `${n} – stay with us`,
+      subject: x(ind.journeys.retention[0]),
+      preheader: x(ind.journeys.retention[1]),
+      blocks: [
+        { type: "heading", text: x(ind.journeys.retention[0]), url: "" },
         {
           type: "text",
-          text: b.summary || "Here is our latest update.",
+          text: `${x(ind.journeys.retention[1])}. ${ind.guide[0]}, then ${ind.guide[2].charAt(0).toLowerCase()}${ind.guide[2].slice(1)}.`,
           url: "",
         },
-        { type: "button", text: "Visit our website", url: b.website },
+        { type: "button", text: ind.journeys.retention[4], url: pages[1]?.url || pages[0]?.url || site },
+        ...legal,
       ],
     },
   };
@@ -1642,7 +1700,9 @@ export function EmailBuilder({
                       ? [
                           "Mention the 24-hour support listed on the official website",
                         ]
-                      : []),
+                      : !client.template && client.industry && client.industry !== "general"
+                        ? [industryProfile(client.industry).tips.email]
+                        : []),
                   ...(client.displayName
                     ? [
                         `Match the ${client.displayName} brand voice from its website`,
@@ -1942,7 +2002,14 @@ export function AudienceBuilder({
             "Customers with email consent who have not purchased in 12 months",
           ]
         : client.displayName
-          ? ["People with an email address and marketing consent"]
+          ? [
+              "People with an email address and marketing consent",
+              ...(client.industry && client.industry !== "general"
+                ? industryProfile(client.industry)
+                    .samples.audiences.slice(0, 2)
+                    .map((a) => named(a, client.displayName!))
+                : []),
+            ]
           : [];
   const [match, setMatch] = useState<"all" | "any">("all"),
     [conds, setConds] = useState<Cond[]>([]),

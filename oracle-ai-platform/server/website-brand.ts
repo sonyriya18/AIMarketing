@@ -7,6 +7,7 @@ import { request } from "node:https";
 import { isIP } from "node:net";
 import type { Brand, BrandFact, BrandLink } from "../shared/clients";
 import { safeSvgData } from "./brand";
+import { detectIndustry } from "../shared/industry";
 
 const UA =
   "Mozilla/5.0 (compatible; CXMarketingHub/1.0; official business website reader)";
@@ -171,8 +172,8 @@ export function hexColour(v: string | undefined) {
   return c;
 }
 
-/** The most used saturated colour in the page's own inline CSS (a fallback brand colour). */
-function cssColour(html: string) {
+/** The page's own saturated colours, most used first (fallback brand colour and accent). */
+function cssColours(html: string) {
   const css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>|style\s*=\s*"([^"]*)"/gi)]
     .map((m) => m[1] || m[2] || "")
     .join(" ");
@@ -181,7 +182,7 @@ function cssColour(html: string) {
     const c = hexColour(m[0]);
     if (c) count.set(c, (count.get(c) || 0) + 1);
   }
-  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
 }
 
 function cleanSvg(svg: string) {
@@ -195,6 +196,10 @@ export interface SiteRead {
   name?: string;
   summary?: string;
   color?: string;
+  /** A second brand colour (buttons, highlights), when the page uses one. */
+  accent?: string;
+  /** Readable page text (for detecting the industry). */
+  text: string;
   logoCandidates: string[];
   inlineLogo?: string;
   links: BrandLink[];
@@ -222,9 +227,11 @@ export function readHtml(html: string, pageUrl: string): SiteRead {
     title.split(/\s[|–—-]\s/).map((s) => s.trim()).filter(Boolean).pop() ||
     "";
   const summary = meta(head, "description", "og:description", "twitter:description");
+  const palette = cssColours(html);
   const color =
     hexColour(meta(head, "theme-color", "msapplication-tilecolor", "msapplication-navbutton-color")) ||
-    cssColour(html);
+    palette[0];
+  const accent = palette.find((c) => c !== color);
 
   const candidates: string[] = [];
   // 1. The organisation's logo from structured data.
@@ -291,6 +298,12 @@ export function readHtml(html: string, pageUrl: string): SiteRead {
     name: name ? name.slice(0, 120) : undefined,
     summary: summary ? decode(summary).slice(0, 600) : undefined,
     color,
+    accent,
+    text: decode(
+      html
+        .replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+        .replace(/<[^>]+>/g, " "),
+    ).slice(0, 8000),
     logoCandidates: [...new Set(candidates.filter(Boolean))].slice(0, 8),
     inlineLogo,
     links,
@@ -313,7 +326,7 @@ async function logoData(urls: string[], signal: AbortSignal) {
           : got.body;
       const data = `data:${type};base64,${body.toString("base64")}`;
       if (type === "image/svg+xml" && !safeSvgData(data)) continue;
-      return data;
+      return { data, url: target.href };
     } catch {
       /* try the next candidate */
     }
@@ -353,7 +366,8 @@ export async function readWebsiteBrand(
       }
     // Common icon addresses come last, when the page names no logo.
     const tries = [...r.logoCandidates, new URL("/apple-touch-icon.png", page.url).href];
-    const logo = (await logoData(tries, signal)) || r.inlineLogo;
+    const got = await logoData(tries, signal);
+    const logo = got?.data || r.inlineLogo;
     const facts: BrandFact[] = [];
     const add = (t: string | undefined, source: string) => {
       if (t && facts.length < 10 && !facts.some((f) => f.text === t))
@@ -376,8 +390,17 @@ export async function readWebsiteBrand(
       researchedOn: today,
     };
     if (logo) brand.logos = { primary: logo };
+    // The logo's own address, for emails sent from the Oracle applications (they need a link).
+    if (got?.url) brand.logoSource = got.url;
     if (r.color) brand.color = r.color;
-    const found = [logo && "logo", r.color && "brand colour", r.links.length && `${r.links.length} pages`, facts.length && `${facts.length} facts`].filter(Boolean);
+    if (r.accent) brand.accent = r.accent;
+    // The industry the website describes: it chooses the journeys, wording and recommendations.
+    brand.industry = detectIndustry(
+      [r.summary, ...r.headings, ...r.links.map((l) => l.label), r.text, aboutRead?.summary, aboutRead?.text]
+        .filter(Boolean)
+        .join(" \n "),
+    );
+    const found = [brand.industry && brand.industry !== "general" && `${brand.industry} business`, logo && "logo", r.color && "brand colour", r.links.length && `${r.links.length} pages`, facts.length && `${facts.length} facts`].filter(Boolean);
     return {
       ok: true,
       message: found.length
@@ -401,6 +424,8 @@ export function mergeWebsiteBrand(brand: Brand, found: Partial<Brand>): Brand {
     summary: brand.summary || found.summary,
     color: brand.color || found.color,
     accent: brand.accent || found.accent,
+    industry: brand.industry || found.industry,
+    logoSource: brand.logos?.primary ? brand.logoSource : found.logoSource || brand.logoSource,
     logos: brand.logos?.primary ? brand.logos : found.logos || brand.logos,
     facts: brand.facts?.length ? brand.facts : found.facts,
     links:
@@ -425,7 +450,7 @@ export async function enrichCompany(db: Db, wid: string, refresh = false, timeou
   const read = await readWebsiteBrand(website, brand.displayName || w.name, timeoutMs);
   if (!read.ok) return read;
   const base: Brand = refresh
-    ? { ...brand, summary: undefined, facts: undefined, links: undefined, logos: brand.template ? brand.logos : undefined, color: brand.template ? brand.color : undefined }
+    ? { ...brand, summary: undefined, facts: undefined, links: undefined, logos: brand.template ? brand.logos : undefined, color: brand.template ? brand.color : undefined, accent: brand.template ? brand.accent : undefined, logoSource: undefined }
     : brand;
   const next = mergeWebsiteBrand(base, read.brand);
   await db.query("UPDATE workspaces SET brand=$2 WHERE id=$1", [wid, JSON.stringify(next)]);

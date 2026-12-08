@@ -128,3 +128,25 @@ Requested: an account added as *Other account* (for example Suncorp) must get co
 Platform side: the platform reads the official website of an *Other account* for its logo, which is shown in the Responsys header like the Endeavour Group logo.
 
 Display rule (platform side, no file change): the account button at the top right of Responsys is hidden inside the platform, because the platform has already chosen the client and account.
+
+### Other accounts follow their website: colours, logo, industry and strategies (2026-12-08, at the user's request)
+
+Requested: for an *Other account* (for example Harbour Insurance or Suncorp) the campaign content, email background, messages and marketing strategies must all change to match that account. Amil and Endeavour Group content is unchanged.
+
+The platform reads the account's official website (logo, colours, description, main pages and the industry it describes) and stores it on the Responsys account as `brand.profile`. Responsys then uses it:
+
+| File | Change |
+|---|---|
+| `shared/business/industry.ts` (new) | Industry profiles (insurance, banking, retail, telco, health, education, travel, energy, software, general): journey names, calls to action, guide steps, legal line, strategies and sample names. Identical copy of the platform's `shared/industry.ts` (a platform test checks this). |
+| `server/modules/identity/routes.ts` | Accounts accept an optional `brand.profile` (industry, primary and accent colour, logo as HTTPS or image data up to 300 KB, description up to 600 characters, up to 8 HTTPS pages). Strictly validated. |
+| `src/lib/types.ts`, `src/lib/queries.ts` | Types for the profile and for strategies written for an industry. |
+| `shared/scenario/journeys.ts` | General journeys use the industry's names and call to action (e.g. "Finish Your Harbour Insurance Quote", "Return to your quote"). Without a profile, the earlier named wording is kept. |
+| `src/content/journeyTemplates.ts` | General drafts: the website's own description as the opening line, the industry's guide steps and legal line (e.g. the Product Disclosure Statement line for insurance). |
+| `src/content/brand.ts`, `src/content/packs.ts` | The brand kit takes the website's colours (darkened if needed so white text stays readable, WCAG AA) and logo; the domain comes from the official website. Amil and Endeavour Group kits are unchanged. |
+| `src/utils/rplEngine.ts` | Emails for these accounts use the brand colours for the hero background, buttons and links, and show the logo in the header instead of the text wordmark. |
+| `src/components/JourneyCampaigns.tsx` | Template cards use the account's colours. |
+| `src/components/WhatIfSimulator.tsx` | Passes the industry to the journey; the strategy note names the account and its industry. |
+| `server/modules/insights/routes.ts`, `business-strategies.ts`, `summary.ts` | The profile is added as a cited business fact; without AI, the simulator proposes the industry's strategies (e.g. "Quote-to-Policy Conversion", "Renewal Retention") with report evidence. |
+| `tests/unit/journeys.test.ts`, `tests/unit/industry-strategies.test.ts` (new) | Industry journeys, drafts, colours, logo and strategies. |
+
+Platform side: `server/responsys-link.ts` sends the profile when the account is opened and updates it whenever the website is read again (the account's uploads, drafts and scenarios stay).

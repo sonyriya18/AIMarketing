@@ -137,6 +137,10 @@ describe("reading a whole website", () => {
     expect(r.brand.facts?.map((f) => f.text)).toContain("About Suncorp Group");
     expect(r.brand.facts?.every((f) => f.source.startsWith("https://www.suncorp.com.au/"))).toBe(true);
     expect(r.message).toMatch(/logo, brand colour, 4 pages/);
+    // The industry comes from what the website says (insurance pages and description).
+    expect(r.brand.industry).toBe("insurance");
+    expect(r.message).toMatch(/insurance business/i);
+    expect(r.brand.logoSource).toMatch(/^https:\/\/www\.suncorp\.com\.au\//);
   });
   it("reports an unreadable website plainly", async () => {
     const { readWebsiteBrand } = await import("../server/website-brand");

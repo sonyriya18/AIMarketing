@@ -34,6 +34,16 @@ export interface Session {
   };
 }
 
+/** What the platform read from an Other account's official website. */
+export interface AccountProfile {
+  industry?: string;
+  primaryColor?: string;
+  accentColor?: string;
+  logo?: string;
+  summary?: string;
+  pages?: { label: string; url: string }[];
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -41,7 +51,7 @@ export interface Account {
   timezone: string;
   currency: string;
   locale: string;
-  brand: { name?: string; senderName?: string; domain?: string; allowedLinkDomains?: string[]; officialWebsite?: string };
+  brand: { name?: string; senderName?: string; domain?: string; allowedLinkDomains?: string[]; officialWebsite?: string; profile?: AccountProfile };
   contentPack: 'starter' | 'amil_example';
   dataRevision: string;
 }

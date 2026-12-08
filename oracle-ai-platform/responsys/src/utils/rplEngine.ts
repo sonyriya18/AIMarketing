@@ -120,8 +120,10 @@ export interface BuildOptions {
 }
 
 export function buildEmailRpl(c: EmailContent, o: BuildOptions): string {
-  const t = THEMES[c.theme] || THEMES.purple;
   const brand = o.brand ?? DEFAULT_BRAND;
+  // Other accounts use the colours read from their own website instead of the stock theme.
+  const base = THEMES[c.theme] || THEMES.purple;
+  const t = brand.colors ? { ...base, primary: brand.colors.primary, accent: brand.colors.accent } : base;
   const edit = o.mode === 'edit';
   const lookup = makeLookup(o.data || {});
 
@@ -289,7 +291,7 @@ ${editCss}
 <tr><td align="center" style="padding:10px;font-size:11px;color:#878787;background:#f7f7fa">Can’t see this email? <a href="\${clickthrough('VIEW_ONLINE')}" style="color:#878787">View it in your browser</a>.</td></tr>
 <tr><td class="px" style="padding:16px 32px">
  <table role="presentation" width="100%"><tr>
-  <td style="font-family:Arial,sans-serif;font-size:28px;font-weight:bold;color:${t.primary};letter-spacing:-1px">${escapeHtml(brand.wordmark[0])}<span style="color:${t.accent};font-weight:normal">${escapeHtml(brand.wordmark[1])}</span></td>
+  <td style="font-family:Arial,sans-serif;font-size:28px;font-weight:bold;color:${t.primary};letter-spacing:-1px">${brand.logo ? `<img src="${escapeHtml(brand.logo)}" alt="${escapeHtml(brand.name)}" height="40" style="display:block;height:40px;width:auto;max-width:220px;border:0">` : `${escapeHtml(brand.wordmark[0])}<span style="color:${t.accent};font-weight:normal">${escapeHtml(brand.wordmark[1])}</span>`}</td>
   <td align="right" style="font-size:12px"><a href="\${clickthrough('MEMBER_AREA')}" style="color:${t.primary};text-decoration:none;font-weight:bold">${escapeHtml(brand.memberAreaLabel ?? '')}${brand.memberAreaLabel ? ' &rsaquo;' : ''}</a></td>
  </tr></table>
 </td></tr>
