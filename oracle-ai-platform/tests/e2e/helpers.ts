@@ -73,7 +73,7 @@ export async function setUpTemplate(
   page: Page,
   label: string,
   apps: string[],
-  until?: string,
+  until?: Record<string, string>,
 ) {
   await expect(picker(page)).toBeVisible();
   await page.getByLabel("Account", { exact: true }).selectOption({ label });
@@ -83,11 +83,13 @@ export async function setUpTemplate(
   const box = page.getByRole("group", { name: "Applications" });
   for (const a of apps) await box.getByLabel(a, { exact: true }).check();
   if (until) {
-    // A past end date is refused: the applications would never open.
-    await page.getByLabel("End date", { exact: true }).fill("2020-01-01");
+    // Each application has its own dates. A past end date is refused: it would never open.
+    const [first] = Object.keys(until);
+    await page.getByLabel(`${first} end date`, { exact: true }).fill("2020-01-01");
     await page.getByRole("button", { name: /Save and continue/ }).click();
-    await expect(page.getByText(/end date must be/)).toBeVisible();
-    await page.getByLabel("End date", { exact: true }).fill(until);
+    await expect(page.getByText(`${first}: the end date must be`)).toBeVisible();
+    for (const [app, day] of Object.entries(until))
+      await page.getByLabel(`${app} end date`, { exact: true }).fill(day);
   }
   await page.getByRole("button", { name: /Save and continue/ }).click();
   await expect(homeHeading(page)).toBeVisible();

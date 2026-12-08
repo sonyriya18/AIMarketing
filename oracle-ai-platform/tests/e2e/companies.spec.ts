@@ -75,10 +75,10 @@ test("a client template brings the logo, rules and documentation links", async (
     page,
     "Amil Dental",
     ["Oracle Eloqua", "Oracle Infinity"],
-    "2099-12-31",
+    { Eloqua: "2099-12-31", Infinity: "2098-06-30" },
   );
   expect(await appCards(page)).toEqual(["Oracle Eloqua", "Oracle Infinity"]);
-  // The optional end date is saved on each ticked application, not on the others.
+  // Each ticked application keeps its own end date; unticked ones get none.
   const { companies } = await (
     await page.request.get("/api/provider/companies")
   ).json();
@@ -92,7 +92,7 @@ test("a client template brings the logo, rules and documentation links", async (
       t.endsAt?.slice(0, 10) ?? null,
     ]),
   );
-  expect(ends).toMatchObject({ eloqua: "2099-12-31", infinity: "2099-12-31" });
+  expect(ends).toMatchObject({ eloqua: "2099-12-31", infinity: "2098-06-30" });
   expect(ends.responsys ?? null).toBeNull();
   // The top bar shows only the Oracle mark; the client's logo sits next to the greeting.
   const header = page.getByRole("button", { name: "Company home" });

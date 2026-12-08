@@ -83,16 +83,22 @@ export function AppBadges({ apps }: { apps: ProductId[] }) {
 
 /** First-time choice: which applications this account uses (at least one). */
 export type Dates = { from: string; until: string };
+export type AppDates = Partial<Record<ProductId, Dates>>;
+const NO_DATES: Dates = { from: "", until: "" };
 
-/** Optional subscription dates for the ticked applications (YYYY-MM-DD, UTC); empty = open. */
+/** Optional subscription dates of one application (YYYY-MM-DD, UTC); empty = open. */
 export function datesProblem(d: Dates, today = new Date().toISOString().slice(0, 10)) {
   if (d.from && d.until && d.until <= d.from)
-    return "The end date must be after the start date";
+    return "the end date must be after the start date";
   if (d.until && d.until <= today)
-    return "The end date must be in the future, or the applications would never open";
+    return "the end date must be in the future, or the application would never open";
   return null;
 }
 
+/**
+ * First-time choice: which applications this account uses (at least one), each with its own
+ * optional From / Until dates, like the provider console's subscriptions.
+ */
 function AppChoice({
   name,
   value,
@@ -103,72 +109,84 @@ function AppChoice({
   name: string;
   value: ProductId[];
   onChange: (apps: ProductId[]) => void;
-  dates: Dates;
-  onDates: (d: Dates) => void;
+  dates: AppDates;
+  onDates: (d: AppDates) => void;
 }) {
   const today = new Date().toISOString().slice(0, 10);
+  const later = value.filter((a) => (dates[a]?.from || "") > today);
   return (
     <div className="app-choice">
       <h2>Which applications does {name} use?</h2>
       <p className="muted">
         First time only. Tick at least one; only these open for the account.
-        Platform administrators can change them later in Client companies and
-        subscriptions.
+        Each application has its own subscription dates.
       </p>
       <fieldset className="app-choice-grid">
         <legend className="sr-only">Applications</legend>
         {PRODUCT_IDS.map((app) => {
           const on = value.includes(app);
+          const d = dates[app] || NO_DATES;
+          const short = product(app).short;
           return (
-            <label key={app} className={"app-option app-" + app + (on ? " on" : "")}>
-              <input
-                type="checkbox"
-                aria-label={product(app).name}
-                checked={on}
-                onChange={(e) =>
-                  onChange(
-                    e.target.checked
-                      ? [...value, app]
-                      : value.filter((a) => a !== app),
-                  )
-                }
-              />
-              <span className="app-option-box" aria-hidden="true">
-                {on && <Check size={13} />}
-              </span>
-              <span>
-                <strong>{product(app).name}</strong>
-                <small>{product(app).description}</small>
-              </span>
-            </label>
+            <div key={app} className={"app-option app-" + app + (on ? " on" : "")}>
+              <label className="app-option-main">
+                <input
+                  type="checkbox"
+                  aria-label={product(app).name}
+                  checked={on}
+                  onChange={(e) =>
+                    onChange(
+                      e.target.checked
+                        ? [...value, app]
+                        : value.filter((a) => a !== app),
+                    )
+                  }
+                />
+                <span className="app-option-box" aria-hidden="true">
+                  {on && <Check size={13} />}
+                </span>
+                <span>
+                  <strong>{product(app).name}</strong>
+                  <small>{product(app).description}</small>
+                </span>
+              </label>
+              {on && (
+                <div className="app-option-dates">
+                  <label>
+                    From
+                    <input
+                      type="date"
+                      aria-label={`${short} start date`}
+                      value={d.from}
+                      onChange={(e) =>
+                        onDates({ ...dates, [app]: { ...d, from: e.target.value } })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Until
+                    <input
+                      type="date"
+                      aria-label={`${short} end date`}
+                      value={d.until}
+                      min={d.from || undefined}
+                      onChange={(e) =>
+                        onDates({ ...dates, [app]: { ...d, until: e.target.value } })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
           );
         })}
       </fieldset>
-      <div className="app-dates">
-        <Field label="Start date (optional)">
-          <input
-            type="date"
-            aria-label="Start date"
-            value={dates.from}
-            onChange={(e) => onDates({ ...dates, from: e.target.value })}
-          />
-        </Field>
-        <Field label="End date (optional)">
-          <input
-            type="date"
-            aria-label="End date"
-            value={dates.until}
-            min={dates.from || undefined}
-            onChange={(e) => onDates({ ...dates, until: e.target.value })}
-          />
-        </Field>
-      </div>
       <p className="muted small">
-        {dates.from && dates.from > today
-          ? `The applications open on ${dates.from}. Until then the account has no applications.`
-          : "Leave both empty to start now with no end date."}{" "}
-        The dates apply to every ticked application (UTC) and can be changed
-        per application later in Client companies and subscriptions.
+        Leave dates empty for an open-ended subscription (starts now, no end).
+        Dates are in UTC. Platform administrators can change them later in
+        Client companies and subscriptions.
+        {later.length > 0 &&
+          ` ${later.map((a) => product(a).short).join(", ")} will open on ${later.map((a) => dates[a]!.from).join(", ")}.`}
       </p>
     </div>
   );
@@ -197,7 +215,7 @@ export function AccountPicker({
   });
   // The applications ticked for a new account (template or "Other account").
   const [apps, setApps] = useState<ProductId[]>([]);
-  const [dates, setDates] = useState<Dates>({ from: "", until: "" });
+  const [dates, setDates] = useState<AppDates>({});
   useEffect(() => {
     if (session.provider)
       api<{ companies: Company[] }>("/provider/companies")
@@ -259,8 +277,8 @@ export function AccountPicker({
         ? {
             app,
             enabled: true,
-            startsAt: dates.from || null,
-            endsAt: dates.until || null,
+            startsAt: dates[app]?.from || null,
+            endsAt: dates[app]?.until || null,
           }
         : { app, enabled: false },
     );
@@ -272,8 +290,11 @@ export function AccountPicker({
       let id = workspace?.id;
       if (choosing && !apps.length)
         throw Error("Choose at least one application");
-      const problem = choosing ? datesProblem(dates) : null;
-      if (problem) throw Error(problem);
+      if (choosing)
+        for (const app of apps) {
+          const problem = datesProblem(dates[app] || NO_DATES);
+          if (problem) throw Error(`${product(app).short}: ${problem}`);
+        }
       if (template) {
         if (existing) {
           // The client exists already: join it as an administrator.
@@ -346,7 +367,7 @@ export function AccountPicker({
             onChange={(e) => {
               setSelected(e.target.value);
               setApps([]);
-              setDates({ from: "", until: "" });
+              setDates({});
               setError(null);
             }}
           >

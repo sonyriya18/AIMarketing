@@ -3146,14 +3146,17 @@ button.link.small {
 .app-choice { border-top: 1px solid #eee3d8; margin-top: 16px; padding-top: 14px; }
 .app-choice h2 { font-size: 16px; margin: 0 0 4px; }
 .app-choice > p { font-size: 13px; margin: 0 0 10px; }
-.app-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0 0 4px; }
-.app-dates input { width: 100%; }
 .app-choice-grid { border: 0; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
-.app-option { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1.5px solid #e6dfd6; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.app-option { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1.5px solid #e6dfd6; border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.app-option-main { position: relative; display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .app-option:hover { border-color: color-mix(in srgb, var(--app) 45%, #fff); }
 .app-option.on { border-color: var(--app); box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 14%, transparent); }
-.app-option input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.app-option input:focus-visible + .app-option-box { outline: 2px solid var(--app); outline-offset: 2px; }
+.app-option-main input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.app-option-main input:focus-visible + .app-option-box { outline: 2px solid var(--app); outline-offset: 2px; }
+.app-option-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 10px; border-top: 1px dashed #eee3d8; }
+.app-option-dates label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: #555a61; }
+.app-option-dates input { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; font-size: 13px; padding: 6px 8px; }
+.app-option-dates label { min-width: 0; }
 .app-option-box { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; border: 2px solid var(--app); display: grid; place-items: center; color: #fff; }
 .app-option.on .app-option-box { background: var(--app); }
 .app-option strong { display: block; font-size: 14px; }

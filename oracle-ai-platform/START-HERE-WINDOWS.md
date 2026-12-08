@@ -45,7 +45,7 @@ The key is saved only in the platform `.env`. Responsys receives the same key wh
 
 1. Sign in with your work email. Locally the first person to sign in becomes the **platform administrator**.
 2. **Choose your account** appears:
-   - **Amil Dental** or **Endeavour Group**: the first time, tick **which applications this account uses** (for example Responsys and Unity for one client, Eloqua and Infinity for another), then **Save and continue**. Only those applications open for the account. Optionally set a **Start date** and an **End date** (leave both empty to start now with no end date); they apply to every ticked application and can be changed per application later in **Client companies and subscriptions**.
+   - **Amil Dental** or **Endeavour Group**: the first time, tick **which applications this account uses** (for example Responsys and Unity for one client, Eloqua and Infinity for another), then **Save and continue**. Only those applications open for the account. Each ticked application has its own optional **From** and **Until** dates, the same as in **Client companies and subscriptions** (leave them empty to start now with no end date; dates are in UTC).
    - **Other account**: enter the account name, official website, timezone and currency, tick its applications, then **Save and continue**.
    - Next time, the same screen lists your accounts with their applications as badges; pick one and **Continue to applications**. Use **Switch account** in the header to change client at any time.
    - To add or remove an application later: **Client companies and subscriptions → Change subscription** (platform administrators).
