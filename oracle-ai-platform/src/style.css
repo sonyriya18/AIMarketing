@@ -3164,3 +3164,14 @@ button.link.small {
 .small { font-size: 12px; }
 .section-title { font-size: 15px; font-weight: 700; margin: 8px 0 12px; color: var(--ink); }
 .product-card[class*="app-"] { border-top: 3px solid var(--app, var(--border)); }
+
+/* Application cards: content from the top, one status line, the open link at the bottom. */
+.product-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+.product-card .product-open { margin-top: auto; padding-top: 14px; }
+.card-status { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 4px; }
+.card-status-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #2b3038; }
+.card-status-label .dot { width: 8px; height: 8px; border-radius: 50%; background: #a8adb4; flex: none; }
+.card-status-label.tone-ok .dot { background: #1f9254; }
+.card-status-label.tone-warn .dot { background: #d08a12; }
+.card-status-label.tone-bad .dot { background: #c62b3a; }
+.card-status small { color: var(--muted); font-size: 12px; line-height: 1.4; }

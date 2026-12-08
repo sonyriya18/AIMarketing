@@ -28,11 +28,30 @@ export function useResponsysStatus(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    api<ResponsysStatus>("/responsys/status")
-      .then((s) => live && setStatus(s))
-      .catch(() => live && setStatus(null));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // While Responsys is starting, check again every few seconds (for up to about a minute).
+    const check = (left: number) =>
+      api<ResponsysStatus>("/responsys/status")
+        .then((s) => {
+          if (!live) return;
+          setStatus(s);
+          if (s.state === "starting" && left > 0)
+            timer = setTimeout(() => check(left - 1), 3000);
+        })
+        .catch(() => {
+          if (live)
+            setStatus({
+              state: "unavailable",
+              message: "",
+              signIn: "",
+              ai: "",
+              opens: "",
+            });
+        });
+    check(20);
     return () => {
       live = false;
+      if (timer) clearTimeout(timer);
     };
   }, [enabled]);
   return status;
@@ -45,6 +64,7 @@ const STATE_LABEL: Record<string, string> = {
   missing: "Not set up yet",
   not_configured: "Not set up",
   external: "Company address",
+  unavailable: "Status unavailable",
 };
 export const responsysState = (s: ResponsysStatus | null) =>
   s ? STATE_LABEL[s.state] || s.state : "Checking…";

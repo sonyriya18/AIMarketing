@@ -58,6 +58,73 @@ export const pendingCompany = {
   clear: () => store.set("oap.company", ""),
 };
 
+type Tone = "ok" | "warn" | "bad" | "idle";
+type CardNote = { tone: Tone; label: string; detail?: string } | null;
+/**
+ * An application card shows a status line only when it says something useful: data loaded,
+ * signals to review, or a problem. Otherwise the card is just the application and "Open".
+ */
+function CardStatus({ note }: { note: CardNote }) {
+  if (!note) return null;
+  return (
+    <div className="card-status">
+      <span className={"card-status-label tone-" + note.tone}>
+        <span className="dot" aria-hidden="true" /> {note.label}
+      </span>
+      {note.detail && <small>{note.detail}</small>}
+    </div>
+  );
+}
+/** Responsys: nothing while it is ready (or still being checked); a line only for a problem. */
+const responsysCard = (s: ReturnType<typeof useResponsysStatus>): CardNote => {
+  switch (s?.state) {
+    case undefined:
+    case "running":
+    case "external":
+      return null;
+    case "starting":
+      return {
+        tone: "warn",
+        label: "Starting…",
+        detail: "Usually ready within a minute",
+      };
+    case "stopped":
+      return {
+        tone: "bad",
+        label: "Stopped",
+        detail: "Open it to see the reason",
+      };
+    case "unavailable":
+      return {
+        tone: "idle",
+        label: "Status unavailable",
+        detail: "Open it to check",
+      };
+    default:
+      return {
+        tone: "idle",
+        label: "Not set up",
+        detail: "Ask your platform administrator",
+      };
+  }
+};
+/** Eloqua, Unity, Infinity: nothing before data; then signals to review, or the data date. */
+const dataCard = (
+  high: number,
+  assessed: boolean,
+  latest: string | undefined,
+): CardNote => {
+  if (!latest) return null;
+  const asOf = `Data as of ${new Date(latest).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
+  if (assessed && high)
+    return {
+      tone: "warn",
+      label: `${high} high-priority signal${high > 1 ? "s" : ""}`,
+      detail: asOf,
+    };
+  return { tone: "ok", label: asOf };
+};
+
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
   const params = new URLSearchParams(location.search);
   const [config, setConfig] = useState<any>(),
@@ -595,34 +662,17 @@ export function Home({
             >
               <h2>{p.name}</h2>
               <p>{p.description}</p>
-              {id === "responsys" ? (
-                <dl className="card-stats">
-                  <dt>Status</dt>
-                  <dd>{responsysState(rStatus)}</dd>
-                  <dt>AI</dt>
-                  <dd>{rStatus?.ai || "—"}</dd>
-                  <dt>Connection</dt>
-                  <dd>Uploads or Responsys API</dd>
-                </dl>
-              ) : (
-                <dl className="card-stats">
-                  <dt>Sources</dt>
-                  <dd>{srcs.length || "—"}</dd>
-                  <dt>High-priority signals</dt>
-                  <dd>
-                    {srcs.some((s) => s.assessment) ? high : "Not assessed"}
-                  </dd>
-                  <dt>Latest data</dt>
-                  <dd>{latest ? date(latest) : "No data"}</dd>
-                  <dt>Connection</dt>
-                  <dd>
-                    {srcs
-                      .find((s) => s.connection)
-                      ?.connection?.verification?.replaceAll("_", " ") ||
-                      "Uploads only"}
-                  </dd>
-                </dl>
-              )}
+              <CardStatus
+                note={
+                  id === "responsys"
+                    ? responsysCard(rStatus)
+                    : dataCard(
+                        high,
+                        srcs.some((s) => s.assessment),
+                        latest,
+                      )
+                }
+              />
               <span className="product-open">
                 Open workspace <ArrowRight size={16} />
               </span>
