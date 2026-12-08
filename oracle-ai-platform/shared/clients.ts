@@ -40,7 +40,6 @@ export interface Brand {
 export const BUNDLED_LOGOS = [
   "/brand/endeavour-group.svg",
   "/brand/endeavour-group-white.svg",
-  "/brand/danmurphys-logo.svg",
   "/brand/amil-dental.png",
   "/brand/amil-dental-white.png",
 ] as const;
@@ -74,10 +73,9 @@ export const CLIENT_TEMPLATES: {
         },
       ],
       appLinks: {},
-      // The business account Responsys already knows for this client (its own preset), so
-      // Responsys keeps its configured business context.
-      responsysAccount: "Endeavour Group - DM",
-      responsysWebsite: "https://www.danmurphys.com.au/dm/home",
+      // The Endeavour Group business account in Responsys (Endeavour Group content and links).
+      responsysAccount: "Endeavour Group",
+      responsysWebsite: "https://www.endeavourgroup.com.au/",
       facts: [
         {
           id: "W1",
@@ -86,17 +84,12 @@ export const CLIENT_TEMPLATES: {
         },
         {
           id: "W2",
-          text: "Brands listed on the Endeavour Group website include Dan Murphy's, BWS, ALH, Langtons, Pinnacle Drinks, MixIn and endeavourX.",
+          text: "The Endeavour Group website lists its retail drinks and hotel brands on its Our brands page.",
           source: "https://www.endeavourgroup.com.au/",
         },
         {
           id: "W3",
           text: 'Stated purpose: "to create a more sociable future, together", with a team of about 30,000.',
-          source: "https://www.endeavourgroup.com.au/",
-        },
-        {
-          id: "W4",
-          text: "Homepage news: Dan Murphy's was awarded Canstar Blue's 2026 Most Satisfied Customers award for Best Liquor Retailer.",
           source: "https://www.endeavourgroup.com.au/",
         },
         {
@@ -233,19 +226,19 @@ export const CLIENT_QUESTIONS: Record<
 > = {
   "endeavour-group": {
     eloqua: [
-      "Which Dan Murphy's campaigns need review this week, and why?",
-      "Where did the My Dan's welcome nurture lose engagement?",
+      "Which Endeavour Group campaigns need review this week, and why?",
+      "Where did the new subscriber welcome nurture lose engagement?",
       "Which partner briefing events had low attendance, and what should we do next time?",
     ],
     unity: [
-      "Why is the SMS weekend range audience not ready for Dan Murphy's SMS?",
-      "How much do the My Dan's newsletter and lapsed member audiences overlap?",
-      "Which consent gaps block Dan Murphy's email and SMS activation?",
+      "Why is the SMS event reminder audience not ready for Endeavour Group SMS?",
+      "How much do the newsletter and lapsed subscriber audiences overlap?",
+      "Which consent gaps block Endeavour Group email and SMS activation?",
     ],
     infinity: [
-      "Where do Dan Murphy's shoppers drop off between the product page and the order?",
-      "Which wine and spirits pages keep visitors longest, and which lose them on arrival?",
-      "How do email visitors compare with search visitors on the way to checkout?",
+      "Where do careers visitors drop off between a job listing and a submitted application?",
+      "Which news and sustainability pages keep visitors longest, and which lose them on arrival?",
+      "How do email visitors compare with search visitors on the way to an application?",
     ],
   },
   "amil-dental": {

@@ -238,7 +238,8 @@ export async function sessionView(
   c: Context,
 ): Promise<Session> {
   const m = await db.query(
-    "SELECT w.id,w.name,w.slug,w.logo,w.brand,w.status,m.role FROM memberships m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=$1 ORDER BY w.name",
+    // Each account's subscribed applications (shown as badges on "Choose your account").
+    "SELECT w.id,w.name,w.slug,w.logo,w.brand,w.status,m.role,COALESCE((SELECT array_agg(e.app::text ORDER BY e.app::text) FROM entitlements e WHERE e.workspace_id=w.id AND e.enabled AND (e.starts_at IS NULL OR e.starts_at<=now()) AND (e.ends_at IS NULL OR e.ends_at>now())),'{}'::text[]) AS apps FROM memberships m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=$1 ORDER BY w.name",
     [c.userId],
   );
   return {
@@ -248,7 +249,12 @@ export async function sessionView(
       const w = m.rows.find((x) => x.id === c.workspaceId);
       return w ? { ...w, permissions: c.permissions } : null;
     })(),
-    workspaces: m.rows,
+    workspaces: m.rows.map(({ apps, ...w }) => ({
+      ...w,
+      apps: (apps || []).filter((a: string) =>
+        (PRODUCT_IDS as readonly string[]).includes(a),
+      ),
+    })),
     products: c.apps,
     csrf: c.csrf,
     mode: cfg.authMode,

@@ -5,7 +5,7 @@
 import type { Brand } from "./clients";
 
 export interface ClientLink {
-  /** Link name, as in a Responsys link table (e.g. DM_WINE). */
+  /** Link name, as in a Responsys link table (e.g. EG_NEWS). */
   key: string;
   label: string;
   url: string;
@@ -43,29 +43,11 @@ export interface EmailTheme {
   notice?: string;
 }
 
-const DM = "https://www.danmurphys.com.au";
 const EG = "https://www.endeavourgroup.com.au";
 const AM = "https://www.amildental.com.br";
 
 export const CLIENT_LINKS: Record<string, ClientLink[]> = {
   "endeavour-group": [
-    {
-      key: "DM_HOME",
-      label: "Dan Murphy's – store home",
-      url: `${DM}/dm/home`,
-    },
-    { key: "DM_WINE", label: "Dan Murphy's – wine", url: `${DM}/list/wine` },
-    { key: "DM_BEER", label: "Dan Murphy's – beer", url: `${DM}/list/beer` },
-    {
-      key: "DM_SPIRITS",
-      label: "Dan Murphy's – spirits",
-      url: `${DM}/list/spirits`,
-    },
-    {
-      key: "DM_MY_DANS",
-      label: "Dan Murphy's – My Dan's membership",
-      url: `${DM}/my-dans`,
-    },
     { key: "EG_HOME", label: "Endeavour Group – home", url: `${EG}/` },
     {
       key: "EG_ABOUT",
@@ -76,16 +58,6 @@ export const CLIENT_LINKS: Record<string, ClientLink[]> = {
       key: "EG_BRANDS",
       label: "Endeavour Group – our brands",
       url: `${EG}/our-brands`,
-    },
-    {
-      key: "EG_DM",
-      label: "Endeavour Group – Dan Murphy's brand page",
-      url: `${EG}/brand/dan-murphys`,
-    },
-    {
-      key: "EG_BWS",
-      label: "Endeavour Group – BWS brand page",
-      url: `${EG}/brand/bws`,
     },
     {
       key: "EG_NEWS",
@@ -178,33 +150,8 @@ export const CLIENT_LINKS: Record<string, ClientLink[]> = {
 export const EMAIL_THEMES: Record<string, EmailTheme[]> = {
   "endeavour-group": [
     {
-      id: "dan-murphys",
-      label: "Dan Murphy's",
-      sender: "Dan Murphy's",
-      logo: "/brand/danmurphys-logo.svg",
-      band: "#1c4220",
-      bandInk: "#ffffff",
-      ink: "#1c4220",
-      button: "#1c4220",
-      buttonInk: "#ffffff",
-      canvas: "#f3f1ea",
-      panel: "#eef2ec",
-      font: "serif",
-      chevron: true,
-      radius: 2,
-      homeKey: "DM_HOME",
-      nav: [
-        { label: "Wine", key: "DM_WINE" },
-        { label: "Beer", key: "DM_BEER" },
-        { label: "Spirits", key: "DM_SPIRITS" },
-        { label: "My Dan's", key: "DM_MY_DANS" },
-      ],
-      notice:
-        "Liquor Act: it is against the law to sell or supply alcohol to, or to obtain alcohol on behalf of, a person under 18. Please enjoy responsibly.",
-    },
-    {
       id: "endeavour-group",
-      label: "Endeavour Group (corporate)",
+      label: "Endeavour Group",
       sender: "Endeavour Group",
       logo: "/brand/endeavour-group-white.svg",
       band: "#14364a",
@@ -224,6 +171,8 @@ export const EMAIL_THEMES: Record<string, EmailTheme[]> = {
         { label: "Sustainability", key: "EG_SUSTAINABILITY" },
         { label: "Careers", key: "EG_CAREERS" },
       ],
+      notice:
+        "Endeavour Group supports the responsible service of alcohol. It is against the law to sell or supply alcohol to, or to obtain alcohol on behalf of, a person under 18.",
     },
   ],
   "amil-dental": [

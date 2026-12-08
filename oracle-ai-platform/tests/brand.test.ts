@@ -18,7 +18,8 @@ describe("client branding", () => {
       primary: "/brand/endeavour-group.svg",
       onDark: "/brand/endeavour-group-white.svg",
     });
-    expect(b.responsysAccount).toBe("Endeavour Group - DM");
+    expect(b.responsysAccount).toBe("Endeavour Group");
+    expect(b.responsysWebsite).toBe("https://www.endeavourgroup.com.au/");
     expect(b.facts?.every((f) => f.source.startsWith("https://"))).toBe(true);
     expect(b.guardrails?.join(" ")).toMatch(/18\+/);
   });

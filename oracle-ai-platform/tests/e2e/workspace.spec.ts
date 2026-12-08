@@ -2,7 +2,7 @@
 // checks (B2). Uploads use the clearly SYNTHETIC files in examples/.
 import { test, expect, type Page } from "@playwright/test";
 import { resolve } from "node:path";
-import { addAccount } from "./helpers";
+import { addAccount, appCards, openAppCard } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 const errors: string[] = [];
@@ -20,7 +20,13 @@ const nav = (name: string) =>
   page
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name, exact: true });
-const FOLLOW_UP = ["Action plans", "Drafts", "Investigations", "Reports"];
+const FOLLOW_UP = [
+  "Action plans",
+  "Drafts",
+  "Investigations",
+  "Reports",
+  "Notifications",
+];
 // Follow-up pages sit under one "Follow-up" button, each with its own sub-tab.
 const tool = (name: string) =>
   FOLLOW_UP.includes(name)
@@ -41,12 +47,7 @@ const tool = (name: string) =>
         .getByRole("button", { name, exact: true });
 async function openApp(name: string) {
   await page.getByRole("button", { name: "Company home" }).click();
-  await page
-    .getByLabel("Select your application")
-    .selectOption({ label: name });
-  await page
-    .getByRole("button", { name: "Open application", exact: true })
-    .click();
+  await openAppCard(page, name);
 }
 async function addSourceAndUpload(app: string, sourceName: string) {
   await expect(
@@ -72,16 +73,13 @@ async function addSourceAndUpload(app: string, sourceName: string) {
     .click();
   await page.getByRole("button", { name: /^Import \d+ records$/ }).click();
   await expect(
-    page.getByText("Dataset imported. Use Load latest assessment to view it."),
+    page.getByText("Dataset imported. The Summary now shows this data."),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Load latest assessment", exact: true })
-    .click();
   await nav("Summary").click();
   await expect(
     page.getByRole("heading", { name: "Top recommendations" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Assessment context")).toContainText(sourceName);
+  await expect(page.getByLabel("Source account", { exact: true })).toContainText(sourceName);
 }
 const topic = (name: string) =>
   page.getByRole("navigation", { name: "Topics" }).getByRole("button", {
@@ -562,18 +560,9 @@ test("a viewer sees only granted apps and cannot change data", async ({
   await v.goto("/");
   await v.getByLabel("Work email").fill("viewer@example.test");
   await v.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(v.getByLabel("Select your application")).toBeVisible();
-  const options = await v
-    .getByLabel("Select your application")
-    .locator("option")
-    .allTextContents();
-  expect(options).toEqual(["Choose an application", "Oracle Eloqua"]);
-  await v
-    .getByLabel("Select your application")
-    .selectOption({ label: "Oracle Eloqua" });
-  await v
-    .getByRole("button", { name: "Open application", exact: true })
-    .click();
+  await expect(v.locator(".product-card").first()).toBeVisible();
+  expect(await appCards(v)).toEqual(["Oracle Eloqua"]);
+  await openAppCard(v, "Oracle Eloqua");
   await expect(
     v.getByRole("heading", { name: "Top recommendations" }),
   ).toBeVisible();

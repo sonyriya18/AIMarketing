@@ -86,7 +86,7 @@ export function registerProvider(
         })
         .parse(req.body);
       checkDates(input.tools);
-      // A client template (e.g. Endeavour Group – Dan Murphy's) pre-fills the branding.
+      // A client template (e.g. Endeavour Group) pre-fills the branding.
       const brand = parseBrand({
         ...(templateBrand(input.template) || {}),
         ...((input.brand as object) || {}),

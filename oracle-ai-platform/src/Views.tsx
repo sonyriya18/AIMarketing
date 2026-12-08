@@ -102,17 +102,6 @@ export function ContextHeader({
   return (
     <div className="context-strip" aria-label="Assessment context">
       <span>
-        <b>Source</b> {source.name} ({source.environment || "production"})
-      </span>
-      <span>
-        <b>Dataset</b> {meta.datasetName || report.datasetId.slice(0, 8)} ·{" "}
-        {report.sourceMode === "upload"
-          ? "uploaded export"
-          : report.sourceMode === "stream"
-            ? "stream window"
-            : "connected snapshot"}
-      </span>
-      <span>
         <b>Period</b> {report.period?.start || "all"} –{" "}
         {report.period?.end || "all"}
       </span>
@@ -131,7 +120,12 @@ export function ContextHeader({
         <b>Coverage</b>{" "}
         {meta.completeness === "partial"
           ? "partial snapshot"
-          : `${(report.capabilities || []).filter((c) => c.state !== "available").length} capability gaps`}
+          : (() => {
+              const n = (report.capabilities || []).filter(
+                (c) => c.state !== "available",
+              ).length;
+              return n ? `${n} capability gap${n > 1 ? "s" : ""}` : "complete";
+            })()}
       </span>
     </div>
   );
@@ -522,6 +516,7 @@ function ChartCard({
 
 function AiInsights({ report, h }: { report: Report; h: FindingHandlers }) {
   const [data, setData] = useState<any>(null),
+    [showAll, setShowAll] = useState(false),
     [error, setError] = useState<unknown>(null);
   useEffect(() => {
     const c = new AbortController();
@@ -543,6 +538,7 @@ function AiInsights({ report, h }: { report: Report; h: FindingHandlers }) {
         {data && (
           <span
             className={"badge " + (data.generator === "ai" ? "ai" : "rules")}
+            title={data.generator === "ai" ? undefined : data.status}
           >
             {data.generator === "ai"
               ? `Written by AI · ${data.model}`
@@ -559,9 +555,13 @@ function AiInsights({ report, h }: { report: Report; h: FindingHandlers }) {
       {data && (
         <>
           <ul className="insight-list">
-            {data.statements.slice(0, 6).map((st: any, i: number) => (
+            {data.statements
+              .slice(0, showAll ? 6 : 3)
+              .map((st: any, i: number) => (
               <li key={i} className={"kind-" + st.kind}>
-                <span className="badge">{st.kind}</span>
+                {st.kind !== "recommendation" && (
+                  <span className="badge">{st.kind}</span>
+                )}
                 <p>{st.text}</p>
                 <div className="citations">
                   {st.metricIds.map((id: string) => {
@@ -576,20 +576,26 @@ function AiInsights({ report, h }: { report: Report; h: FindingHandlers }) {
               </li>
             ))}
           </ul>
-          {data.generator !== "ai" && (
-            <small className="muted">{data.status}</small>
-          )}
-          {h.onAsk && (
+          {(h.onAsk || data.statements.length > 3) && (
             <div className="button-row">
-              <Button
-                onClick={() =>
-                  h.onAsk!(
-                    "What are the three most valuable actions this week, and which evidence supports each?",
-                  )
-                }
-              >
-                <MessageSquare size={15} /> Ask a follow-up
-              </Button>
+              {data.statements.length > 3 && (
+                <Button onClick={() => setShowAll(!showAll)}>
+                  {showAll
+                    ? "Show fewer"
+                    : `Show all ${Math.min(6, data.statements.length)}`}
+                </Button>
+              )}
+              {h.onAsk && (
+                <Button
+                  onClick={() =>
+                    h.onAsk!(
+                      "What are the three most valuable actions this week, and which evidence supports each?",
+                    )
+                  }
+                >
+                  <MessageSquare size={15} /> Ask a follow-up
+                </Button>
+              )}
             </div>
           )}
         </>
@@ -705,16 +711,28 @@ function Overview({
             <div
               className={"metric-card state-" + (m.state || "observed")}
               key={m.id}
-              title={m.formula}
             >
-              <span>{m.label}</span>
+              <span className="metric-head">
+                <span>{m.label}</span>
+                <span
+                  className="info-tip"
+                  tabIndex={0}
+                  role="note"
+                  aria-label={`How ${m.label} is calculated: ${m.formula}`}
+                  title={m.formula}
+                >
+                  <Info size={13} />
+                </span>
+              </span>
               <strong className={m.value === null ? "unavailable" : ""}>
                 {value(m)}
               </strong>
-              <small>
-                {m.state === "partial" ? "Partial data · " : ""}
-                {m.reason || m.formula}
-              </small>
+              {(m.state === "partial" || m.reason) && (
+                <small>
+                  {m.state === "partial" ? "Partial data · " : ""}
+                  {m.reason || ""}
+                </small>
+              )}
             </div>
           ))}
         </div>

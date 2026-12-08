@@ -1,6 +1,14 @@
 // Several client companies, each with its own entitled applications (example names only).
 import { test, expect } from "@playwright/test";
-import { addAccount, chooseAccount, homeHeading, signIn } from "./helpers";
+import {
+  addAccount,
+  appCards,
+  chooseAccount,
+  homeHeading,
+  openAppCard,
+  setUpTemplate,
+  signIn,
+} from "./helpers";
 
 const companies: [string, string[]][] = [
   [
@@ -8,7 +16,7 @@ const companies: [string, string[]][] = [
     ["Oracle Responsys", "Oracle Unity Customer Data Platform"],
   ],
   [
-    "Dan Murphy's",
+    "Harbour Retail Co",
     [
       "Oracle Responsys",
       "Oracle Eloqua",
@@ -29,15 +37,12 @@ test("each client company sees only its own applications", async ({ page }) => {
   });
   await page.getByRole("button", { name: "Company home" }).first().click();
   for (const [name, apps] of companies) {
-    await page.getByLabel("Workspace").selectOption({ label: name });
+    await page.getByRole("button", { name: "Switch account" }).click();
+    await chooseAccount(page, name);
     await expect(page.locator(".portal .eyebrow")).toHaveText(
       name.toUpperCase(),
     );
-    const options = await page
-      .getByLabel("Select your application")
-      .locator("option")
-      .allTextContents();
-    expect(options.slice(1)).toEqual(apps);
+    expect(await appCards(page)).toEqual(apps);
   }
   // A company administrator sees the subscription but cannot change it.
   await page.getByRole("button", { name: "Workspace settings" }).click();
@@ -64,8 +69,13 @@ test("a client template brings the logo, rules and documentation links", async (
   page,
 }) => {
   await signIn(page, "consultant@example.test");
-  // Amil Dental is offered on the account picker as a ready client template.
-  await chooseAccount(page, "Amil Dental");
+  // Amil Dental is offered on the account picker as a ready client template. The first time,
+  // the person ticks the applications it uses; only those open for the account.
+  await setUpTemplate(page, "Amil Dental", [
+    "Oracle Eloqua",
+    "Oracle Infinity",
+  ]);
+  expect(await appCards(page)).toEqual(["Oracle Eloqua", "Oracle Infinity"]);
   // The top bar shows only the Oracle mark; the client's logo sits next to the greeting.
   const header = page.getByRole("button", { name: "Company home" });
   await expect(header.getByRole("img")).toHaveCount(1);
@@ -80,10 +90,7 @@ test("a client template brings the logo, rules and documentation links", async (
     page.getByRole("navigation", { name: "Quick actions" }),
   ).toHaveCount(0);
   // Inside an application: the official Oracle documentation is one click away.
-  await page
-    .getByLabel("Select your application")
-    .selectOption({ label: "Oracle Eloqua" });
-  await page.getByRole("button", { name: "Open application" }).click();
+  await openAppCard(page, "Oracle Eloqua");
   await expect(page.getByRole("link", { name: /Oracle docs/ })).toHaveAttribute(
     "href",
     "https://docs.oracle.com/en/cloud/saas/marketing/eloqua-user/",
@@ -99,5 +106,11 @@ test("a client template brings the logo, rules and documentation links", async (
   await expect(
     page.getByLabel("Account", { exact: true }).locator("option"),
   ).toContainText(["Amil Dental"]);
+  // An existing account shows its applications as badges and opens straight away.
+  await page
+    .getByLabel("Account", { exact: true })
+    .selectOption({ label: "Amil Dental" });
+  await expect(page.getByLabel("Applications")).toHaveText(/Eloqua\s*Infinity/);
+  await expect(page.getByRole("button", { name: /Continue to applications/ })).toBeVisible();
   await expect(homeHeading(page)).toHaveCount(0);
 });

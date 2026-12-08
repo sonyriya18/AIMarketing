@@ -88,6 +88,11 @@ function fakeResponsys() {
         state.accounts.set(ws.id, [...list, a]);
         return { status: 201, data: a };
       }
+      const one = list.find((a) => path === `/accounts/${a.id}`);
+      if (one && method === "PATCH") {
+        Object.assign(one, { name: body.name ?? one.name, body: { ...one.body, ...body } });
+        return { status: 200, data: one };
+      }
       return { status: 404, data: null };
     };
   };
@@ -144,10 +149,10 @@ describe("Responsys opens without its own setup screens", () => {
     ]);
     const acct = rs.state.accounts.get(rs.state.workspaces[0].id)![0];
     expect(acct.body).toEqual({
-      name: "Endeavour Group - DM",
+      name: "Endeavour Group",
       timezone: "Australia/Sydney",
       currency: "AUD",
-      brand: { officialWebsite: "https://www.danmurphys.com.au/dm/home" },
+      brand: { officialWebsite: "https://www.endeavourgroup.com.au/" },
     });
     expect(r).toMatchObject({
       workspace: rs.state.workspaces[0].id,
@@ -182,6 +187,25 @@ describe("Responsys opens without its own setup screens", () => {
         (c) => c.startsWith("analyst") && c.includes("POST /workspaces"),
       ),
     ).toEqual([]);
+  });
+  it("renames an earlier 'Endeavour Group - DM' account to Endeavour Group, keeping it", async () => {
+    const acct = rs.state.accounts.get(rs.state.workspaces[0].id)![0];
+    acct.name = "Endeavour Group - DM";
+    await prepareResponsys(
+      db,
+      cfg,
+      { userId: "x", email: "lead@example.test", workspaceId: company },
+      "rci_session=a",
+      rs.as("lead@example.test"),
+      service,
+    );
+    const list = rs.state.accounts.get(rs.state.workspaces[0].id)!;
+    expect(list).toHaveLength(1);
+    expect(list[0].id).toBe(acct.id);
+    expect(list[0].name).toBe("Endeavour Group");
+    expect(list[0].body.brand).toEqual({
+      officialWebsite: "https://www.endeavourgroup.com.au/",
+    });
   });
   it("without a service sign-in, never creates a second workspace for someone not yet added", async () => {
     const other = fakeResponsys();
@@ -249,5 +273,25 @@ describe("companies made from the earlier template", () => {
       eloqua: "https://example.test/eloqua",
     });
     expect(await upgradeClientTemplates(db)).toBe(0);
+  });
+  it("point Endeavour Group at its own Responsys account and website", async () => {
+    const { upgradeClientTemplates } = await import("../server/brand");
+    const id = randomUUID();
+    await db.query(
+      "INSERT INTO workspaces(id,name,slug,brand) VALUES($1,'Endeavour Group',$2,$3)",
+      [
+        id,
+        "eg-" + id.slice(0, 8),
+        JSON.stringify({
+          ...templateBrand("endeavour-group"),
+          responsysAccount: "Endeavour Group - DM",
+          responsysWebsite: "https://www.danmurphys.com.au/dm/home",
+        }),
+      ],
+    );
+    expect(await upgradeClientTemplates(db)).toBe(1);
+    const { rows } = await db.query("SELECT brand FROM workspaces WHERE id=$1", [id]);
+    expect(rows[0].brand.responsysAccount).toBe("Endeavour Group");
+    expect(rows[0].brand.responsysWebsite).toBe("https://www.endeavourgroup.com.au/");
   });
 });

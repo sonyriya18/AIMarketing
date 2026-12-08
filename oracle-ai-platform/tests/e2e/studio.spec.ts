@@ -35,6 +35,11 @@ test("deep dives, head-to-head, flows and builders for all three tools", async (
   await main(page, /Analyze/).click();
   await expect(page.getByText("Campaign deep dive")).toBeVisible();
   await expect(page.getByText(/Account pattern/).first()).toBeVisible();
+  // Earlier tests can add campaigns to the shared test company, so pick
+  // the webinar campaign by name rather than relying on list order.
+  await page
+    .getByLabel("Choose campaign")
+    .selectOption({ label: "Webinar invitation" });
   await expect(
     page.getByRole("heading", { name: "Campaign preview" }),
   ).toBeVisible();

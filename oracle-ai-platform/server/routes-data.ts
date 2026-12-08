@@ -2,7 +2,7 @@
 // signed-in user's workspace, application entitlement and source grant.
 import express from "express";
 import { clientDocuments } from "./brand";
-import { clientExample } from "./examples-client";
+import { clientExample, plainSampleNames } from "./examples-client";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -350,10 +350,12 @@ export function registerData(api: express.Router, db: Database, cfg: Config) {
       const r = parseBatch(source.app, [
         {
           content: JSON.stringify(
-            clientExample(
-              JSON.parse(readFileSync(p, "utf8")),
-              brand,
-              String(source.currency || "USD").toUpperCase(),
+            plainSampleNames(
+              clientExample(
+                JSON.parse(readFileSync(p, "utf8")),
+                brand,
+                String(source.currency || "USD").toUpperCase(),
+              ),
             ),
           ),
           format: "json",

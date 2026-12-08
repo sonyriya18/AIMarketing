@@ -43,5 +43,6 @@ describe('public account website mapping', () => {
   });
   it('resolves the Endeavour DM website independently of Amil', () => {
     expect(businessWebsite({ name: 'Endeavour Group - DM', brand: {} })).toBe('https://www.danmurphys.com.au/dm/home');
+    expect(businessWebsite({ name: 'Endeavour Group', brand: {} })).toBe('https://www.endeavourgroup.com.au/');
   });
 });

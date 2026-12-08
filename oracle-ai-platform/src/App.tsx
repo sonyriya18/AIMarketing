@@ -3,6 +3,7 @@ import { ClientContext, ClientMark, DocsLink } from "./Brand";
 import {
   ArrowRight,
   Bell,
+  Info,
   Building2,
   ChartNoAxesCombined,
   ClipboardList,
@@ -264,23 +265,6 @@ export default function App() {
           <Button onClick={() => setPicking(true)}>
             <RefreshCw size={16} /> Switch account
           </Button>
-          <select
-            aria-label="Workspace"
-            value={session.workspace.id}
-            onChange={async (e) => {
-              await api("/session/workspace", { id: e.target.value });
-              accountChoice.set(e.target.value);
-              setApp(null);
-              setProvider(false);
-              await reload();
-            }}
-          >
-            {session.workspaces.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          </select>
           <span className="identity">
             {session.user.email}
             <small>{ROLE_LABEL[session.workspace.role]}</small>
@@ -534,6 +518,7 @@ function Application({
     { id: "drafts", label: "Drafts", icon: FileText },
     { id: "investigations", label: "Investigations", icon: Microscope },
     { id: "reports", label: "Reports", icon: FileStack },
+    { id: "notifications", label: "Notifications", icon: Bell },
   ];
   const inFollowUp = followUp.some((t) => t.id === tab);
   const secondary: {
@@ -553,12 +538,6 @@ function Application({
       label: "Follow-up",
       icon: ClipboardList,
       active: inFollowUp,
-    },
-    {
-      id: "notifications",
-      label: "Notifications",
-      icon: Bell,
-      active: tab === "notifications",
     },
   ];
   const needsReport = [
@@ -636,6 +615,33 @@ function Application({
               </select>
             </Field>
           )}
+          {source && ["summary", "analyze", "compare"].includes(tab) && (
+            <div className="period-filter">
+              <Field label="Period start">
+                <input
+                  type="date"
+                  value={periodStart}
+                  onChange={(e) => setPeriodStart(e.target.value)}
+                />
+              </Field>
+              <Field label="Period end">
+                <input
+                  type="date"
+                  value={periodEnd}
+                  onChange={(e) => setPeriodEnd(e.target.value)}
+                />
+              </Field>
+              <span
+                className="info-tip"
+                tabIndex={0}
+                role="note"
+                aria-label={`Dates use ${source.timezone}. Aggregate rows are included only when their whole period falls inside the range; snapshot measures (profiles, structure) ignore the period.`}
+                title={`Dates use ${source.timezone}. Aggregate rows are included only when their whole period falls inside the range; snapshot measures (profiles, structure) ignore the period.`}
+              >
+                <Info size={15} />
+              </span>
+            </div>
+          )}
         </div>
         <nav className="context-actions" aria-label="Workspace tools">
           {secondary.map((t) => (
@@ -670,29 +676,6 @@ function Application({
               </button>
             ))}
           </nav>
-        )}
-        {source && ["summary", "analyze", "compare"].includes(tab) && (
-          <div className="period-filter">
-            <Field label="Period start">
-              <input
-                type="date"
-                value={periodStart}
-                onChange={(e) => setPeriodStart(e.target.value)}
-              />
-            </Field>
-            <Field label="Period end">
-              <input
-                type="date"
-                value={periodEnd}
-                onChange={(e) => setPeriodEnd(e.target.value)}
-              />
-            </Field>
-            <small>
-              Dates use {source.timezone}. Aggregate rows are included only when
-              their whole period falls inside the range; snapshot measures
-              (profiles, structure) ignore the period.
-            </small>
-          </div>
         )}
         {notice && (
           <div className="notice" role="status">
@@ -914,7 +897,7 @@ function Application({
           </>
         ) : null}
         {source &&
-          tab !== "settings" &&
+          tab === "data" &&
           session.workspace?.role === "owner" && (
             <div className="add-source">
               <Button onClick={() => setNewSource(!newSource)}>

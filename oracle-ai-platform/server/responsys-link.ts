@@ -333,6 +333,24 @@ export async function prepareResponsys(
     if (created.status < 300 && created.data?.id) account = created.data;
   }
   if (!account && list.length === 1) account = list[0];
+  // Accounts created before Endeavour Group had its own business context were named
+  // "Endeavour Group - DM". Rename that account once (its uploads and drafts stay with it).
+  if (
+    account &&
+    canManage &&
+    account.name.toLowerCase() === "endeavour group - dm" &&
+    wanted.toLowerCase() === "endeavour group" &&
+    !list.some((a) => a.name.toLowerCase() === "endeavour group")
+  ) {
+    const renamed = await manager("PATCH", `/accounts/${account.id}`, {
+      name: wanted,
+      brand: {
+        officialWebsite:
+          brand.responsysWebsite || "https://www.endeavourgroup.com.au/",
+      },
+    });
+    if (renamed.status < 300 && renamed.data?.id) account = renamed.data;
+  }
   if (account) {
     result.account = account.id;
     if (company.rsAccount !== account.id)

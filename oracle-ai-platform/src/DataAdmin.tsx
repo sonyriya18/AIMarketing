@@ -267,9 +267,10 @@ export function DataPage({
           source={source}
           onDone={(message) => {
             void load();
+            // The Summary and every tab switch to the new data straight away.
+            onDone();
             notify(
-              message ||
-                "Dataset imported. Use Load latest assessment to view it.",
+              message || "Dataset imported. The Summary now shows this data.",
             );
           }}
         />
@@ -933,7 +934,7 @@ function ImportPanel({
                 {},
               );
               onDone(
-                `Loaded ${r.records} sample records (synthetic). Open Summary to see them.`,
+                `Loaded ${r.records} sample records (synthetic). The Summary now shows them.`,
               );
             } catch (e) {
               setError(e);

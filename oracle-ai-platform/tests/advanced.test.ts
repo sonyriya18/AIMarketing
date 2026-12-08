@@ -298,7 +298,7 @@ describe("Eloqua email modules and link table", () => {
       {
         type: "button" as const,
         text: "Go",
-        url: "https://www.danmurphys.com.au/dm/home",
+        url: "https://www.endeavourgroup.com.au/",
       },
     ],
   };
@@ -313,14 +313,14 @@ describe("Eloqua email modules and link table", () => {
           {
             type: "columns",
             text: "Wine\nReds and whites.",
-            url: "DM_WINE",
+            url: "EG_NEWS",
             text2: "Beer\nLocal and craft.",
             url2: "https://evil.example/beer",
           },
           {
             type: "button",
-            text: "Shop spirits",
-            url: "https://www.danmurphys.com.au/list/spirits",
+            text: "Careers",
+            url: "https://www.endeavourgroup.com.au/careers",
           },
         ],
       },
@@ -332,12 +332,12 @@ describe("Eloqua email modules and link table", () => {
     expect(email.blocks[0]).toMatchObject({ type: "bullets", url: "" });
     expect(email.blocks[1]).toMatchObject({
       type: "columns",
-      url: "https://www.danmurphys.com.au/list/wine",
+      url: "https://www.endeavourgroup.com.au/news-and-media",
       text2: "Beer\nLocal and craft.",
       url2: "",
     });
     expect(email.blocks[2]!.url).toBe(
-      "https://www.danmurphys.com.au/list/spirits",
+      "https://www.endeavourgroup.com.au/careers",
     );
   });
   it("every client has specific pages, all on its official sites over https", () => {
@@ -346,7 +346,7 @@ describe("Eloqua email modules and link table", () => {
       expect(ls.length).toBeGreaterThan(8);
       for (const l of ls)
         expect(l.url).toMatch(
-          /^https:\/\/www\.(amildental\.com\.br|endeavourgroup\.com\.au|danmurphys\.com\.au)\//,
+          /^https:\/\/www\.(amildental\.com\.br|endeavourgroup\.com\.au)\//,
         );
     }
   });
@@ -405,9 +405,9 @@ describe("Client sample data", () => {
     const before = raw("eloqua");
     const dm = clientExample(before, endeavour, "AUD");
     expect(dm.find((r) => r.id === "C-105")!.name).toBe(
-      "Dan Murphy's spirits range launch (synthetic)",
+      "Sustainability report launch (synthetic)",
     );
-    expect(JSON.stringify(dm)).not.toMatch(/tents|example\.test\/news/);
+    expect(JSON.stringify(dm)).not.toMatch(/tents|example\.test\/news|Dan Murphy|danmurphys/);
     expect(
       dm.filter((r) => r.type === "opportunity" && r.currency === "AUD").length,
     ).toBe(22);

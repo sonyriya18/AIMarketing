@@ -290,7 +290,6 @@ export function Home({
   const rStatus = useResponsysStatus(session.products.includes("responsys"));
   const [home, setHome] = useState<any>(null),
     [error, setError] = useState<unknown>(null),
-    [chosen, setChosen] = useState<ProductId | "">(""),
     [question, setQuestion] = useState(""),
     [routing, setRouting] = useState<any>(null),
     [busy, setBusy] = useState(""),
@@ -575,33 +574,9 @@ export function Home({
           </Panel>
         </div>
       )}
-      <Panel>
-        <form
-          className="launch-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (chosen) onChoose(chosen);
-          }}
-        >
-          <Field label="Select your application">
-            <select
-              required
-              value={chosen}
-              onChange={(e) => setChosen(e.target.value as ProductId)}
-            >
-              <option value="">Choose an application</option>
-              {session.products.map((id) => (
-                <option key={id} value={id}>
-                  {product(id).name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Button primary disabled={!chosen}>
-            Open application <ArrowRight size={16} />
-          </Button>
-        </form>
-      </Panel>
+      {session.products.length > 0 && (
+        <h2 className="section-title">Your applications</h2>
+      )}
       <div className="product-grid">
         {session.products.map((id) => {
           const p = product(id);
@@ -615,7 +590,7 @@ export function Home({
           return (
             <button
               key={id}
-              className="product-card"
+              className={"product-card app-" + id}
               onClick={() => onChoose(id)}
             >
               <h2>{p.name}</h2>

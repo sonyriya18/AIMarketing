@@ -265,7 +265,7 @@ function copyFor(b: Brand, _goal: GoalId) {
       ],
       follow: [
         "Get to know our brands",
-        "From Dan Murphy's and BWS to ALH, Langtons and Pinnacle Drinks, here is what we do.",
+        "From our retail drinks stores to our licensed hotels, here is what we do.",
         "Explore our brands",
         "EG_BRANDS",
       ],

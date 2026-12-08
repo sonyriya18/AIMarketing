@@ -391,6 +391,8 @@ export interface Session {
     role: Role;
     status?: string;
     brand?: import("./clients").Brand;
+    /** The account's subscribed applications. */
+    apps?: ProductId[];
   }[];
   products: ProductId[];
   csrf: string;

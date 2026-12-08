@@ -948,39 +948,8 @@ function clientStarters(b: Brand): Record<string, Starter & { label: string }> {
   const L = (k: string) => linkUrl(b, k);
   if (b.template === "endeavour-group")
     return {
-      "dm-store": {
-        label: "Dan Murphy's – explore the store",
-        theme: "dan-murphys",
-        subject: "Explore the store at Dan Murphy's",
-        preheader:
-          "Wine, beer and spirits on the official website, plus your My Dan's membership.",
-        blocks: [
-          { type: "heading", text: "Find something new to enjoy", url: "" },
-          {
-            type: "text",
-            text: "Dan Murphy's was awarded Canstar Blue's 2026 Most Satisfied Customers award for Best Liquor Retailer. Thank you for shopping with us.",
-            url: "",
-          },
-          {
-            type: "columns",
-            text: "Wine\nReds, whites, rosé and sparkling for every occasion.",
-            url: L("DM_WINE"),
-            text2: "Beer\nLocal, craft and imported beer.",
-            url2: L("DM_BEER"),
-          },
-          {
-            type: "columns",
-            text: "Spirits\nWhisky, gin, rum, vodka and more.",
-            url: L("DM_SPIRITS"),
-            text2:
-              "My Dan's\nSign in to your membership on the official website.",
-            url2: L("DM_MY_DANS"),
-          },
-          { type: "button", text: "Explore the store", url: L("DM_HOME") },
-        ],
-      },
       "eg-update": {
-        label: "Endeavour Group – partner update",
+        label: "Endeavour Group – news update",
         theme: "endeavour-group",
         subject: "News from Endeavour Group",
         preheader: "Creating a more sociable future, together.",
@@ -997,7 +966,7 @@ function clientStarters(b: Brand): Record<string, Starter & { label: string }> {
           },
           {
             type: "bullets",
-            text: "Brands including Dan Murphy's, BWS, ALH, Langtons, Pinnacle Drinks, MixIn and endeavourX\nDan Murphy's: Canstar Blue's 2026 Most Satisfied Customers award for Best Liquor Retailer\nAn AI insights engine for the drinks industry, launched with Quantium",
+            text: "A network of retail drinks stores and licensed hotels across Australia\nA team of about 30,000 people\nAn AI insights engine for the drinks industry, launched with Quantium",
             url: "",
           },
           {
@@ -1009,6 +978,65 @@ function clientStarters(b: Brand): Record<string, Starter & { label: string }> {
             url2: L("EG_RESPONSIBILITY"),
           },
           { type: "button", text: "Read the latest news", url: L("EG_NEWS") },
+        ],
+      },
+      "eg-welcome": {
+        label: "Endeavour Group – welcome",
+        theme: "endeavour-group",
+        subject: "Welcome to Endeavour Group updates",
+        preheader: "Who we are, our brands and our people.",
+        blocks: [
+          { type: "heading", text: "Welcome to Endeavour Group", url: "" },
+          {
+            type: "text",
+            text: "Thank you for subscribing. Our purpose is to create a more sociable future, together. Here is where to start.",
+            url: "",
+          },
+          {
+            type: "columns",
+            text: "About us\nWho we are and what we stand for.",
+            url: L("EG_ABOUT"),
+            text2: "Our brands\nThe retail and hotel brands in our network.",
+            url2: L("EG_BRANDS"),
+          },
+          {
+            type: "columns",
+            text: "Careers\nJoin a team of about 30,000 people.",
+            url: L("EG_CAREERS"),
+            text2: "Investors\nResults, reports and announcements.",
+            url2: L("EG_INVESTORS"),
+          },
+          {
+            type: "button",
+            text: "Visit endeavourgroup.com.au",
+            url: L("EG_HOME"),
+          },
+        ],
+      },
+      "eg-responsibility": {
+        label: "Endeavour Group – responsibility and sustainability",
+        theme: "endeavour-group",
+        subject: "Our responsibility and sustainability update",
+        preheader: "How we support responsible drinking, safer venues and our communities.",
+        blocks: [
+          {
+            type: "heading",
+            text: "Responsibility and sustainability",
+            url: "",
+          },
+          {
+            type: "text",
+            text: "Across our stores and hotels we support the responsible service of alcohol and the communities we are part of.",
+            url: "",
+          },
+          {
+            type: "columns",
+            text: "Responsibility and community\nOur commitments in stores, hotels and communities.",
+            url: L("EG_RESPONSIBILITY"),
+            text2: "Sustainability\nOur approach and progress.",
+            url2: L("EG_SUSTAINABILITY"),
+          },
+          { type: "button", text: "Read our reports", url: L("EG_REPORTS") },
         ],
       },
     };
@@ -1148,7 +1176,7 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
     `<a href="${esc(safeUrl(url))}" style="color:${ink};font-weight:bold;text-decoration:none;border-bottom:2px solid ${t?.accent || button}">${esc(label)}${chev}</a>`;
   const col = (text = "", url = "") => {
     const { title, body } = splitCol(text);
-    // Short titles read as "Explore wine"; longer ones get a plain "Find out more".
+    // Short titles read as "Explore news"; longer ones get a plain "Find out more".
     const cta =
       title.length <= 14 && !/^for\b/i.test(title)
         ? `Explore ${/^my\b/i.test(title) ? title : title.toLowerCase()}`
@@ -1192,12 +1220,12 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
   }
   const url = (k: string) => kit.links?.find((l) => l.key === k)?.url || "";
   const home = url(t.homeKey) || kit.website || "";
-  // The footer names the brand's own website (e.g. danmurphys.com.au for Dan Murphy's emails).
+  // The footer names the brand's own website (e.g. endeavourgroup.com.au).
   const ownSite = home
     ? ` · <a href="${esc(safeUrl(home))}" style="color:#8a8a8e">${esc(home.replace(/^https:\/\/(www\.)?/i, "").replace(/\/.*$/, ""))}</a>`
     : site;
   const logo = kit.logo
-    ? `<img src="${esc(kit.logo)}" alt="${esc(t.label)}" style="height:${t.id === "dan-murphys" ? 40 : 36}px;width:auto;display:inline-block;vertical-align:middle">`
+    ? `<img src="${esc(kit.logo)}" alt="${esc(t.label)}" style="height:36px;width:auto;display:inline-block;vertical-align:middle">`
     : `<span style="font-family:${head};font-size:24px;color:${t.bandInk}">${esc(t.label)}</span>`;
   const band = `<div style="background:${t.band};padding:18px 24px;text-align:center">${home ? `<a href="${esc(safeUrl(home))}">${logo}</a>` : logo}</div>`;
   const nav = t.nav?.length
@@ -1601,7 +1629,7 @@ export function EmailBuilder({
                   "Tighten the copy and remove repetition",
                   "Turn the main points into a bullet list",
                   client.template === "endeavour-group"
-                    ? "Add a 2-column module linking wine and beer"
+                    ? "Add a 2-column module linking our brands and careers"
                     : client.template === "amil-dental"
                       ? "Add a 2-column module linking member benefits and payment options"
                       : "Add a 2-column module with two relevant pages",

@@ -1,9 +1,10 @@
 // "Choose your account": shown after sign-in (and from "Switch account" in the header). The person
-// picks the client business they will work on; every application then opens for that client.
-// Platform providers can also set up a client from a template (Amil Dental, Endeavour Group) or
-// add another business with its official website, timezone and currency.
+// picks the client business they will work on; its own applications then open for that client.
+// Each account shows its applications as badges. The first time an account is set up (from a client
+// template or as "Other account"), the person ticks which applications it uses; providers can change
+// them later in "Client companies and subscriptions".
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Building2, Globe, Plus } from "lucide-react";
+import { ArrowRight, Building2, Check, Globe, Plus } from "lucide-react";
 import { api } from "./api";
 import { Button, ErrorBox, Field } from "./ui";
 import {
@@ -63,7 +64,73 @@ type Company = {
   slug: string;
   brand?: Brand;
   member: boolean;
+  tools?: { app: ProductId; enabled: boolean }[];
 };
+
+/** Short application names as badges (each app keeps its own colour). */
+export function AppBadges({ apps }: { apps: ProductId[] }) {
+  if (!apps.length) return null;
+  return (
+    <span className="app-badges" aria-label="Applications">
+      {PRODUCT_IDS.filter((a) => apps.includes(a)).map((a) => (
+        <span key={a} className={"app-badge app-" + a}>
+          {product(a).short}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** First-time choice: which applications this account uses (at least one). */
+function AppChoice({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: ProductId[];
+  onChange: (apps: ProductId[]) => void;
+}) {
+  return (
+    <div className="app-choice">
+      <h2>Which applications does {name} use?</h2>
+      <p className="muted">
+        First time only. Tick at least one; only these open for the account.
+        Platform administrators can change them later in Client companies and
+        subscriptions.
+      </p>
+      <fieldset className="app-choice-grid">
+        <legend className="sr-only">Applications</legend>
+        {PRODUCT_IDS.map((app) => {
+          const on = value.includes(app);
+          return (
+            <label key={app} className={"app-option app-" + app + (on ? " on" : "")}>
+              <input
+                type="checkbox"
+                aria-label={product(app).name}
+                checked={on}
+                onChange={(e) =>
+                  onChange(
+                    e.target.checked
+                      ? [...value, app]
+                      : value.filter((a) => a !== app),
+                  )
+                }
+              />
+              <span className="app-option-box" aria-hidden="true">
+                {on && <Check size={13} />}
+              </span>
+              <span>
+                <strong>{product(app).name}</strong>
+                <small>{product(app).description}</small>
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+    </div>
+  );
+}
 
 export function AccountPicker({
   session,
@@ -85,8 +152,9 @@ export function AccountPicker({
     website: "",
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     currency: "USD",
-    apps: [...PRODUCT_IDS] as ProductId[],
   });
+  // The applications ticked for a new account (template or "Other account").
+  const [apps, setApps] = useState<ProductId[]>([]);
   useEffect(() => {
     if (session.provider)
       api<{ companies: Company[] }>("/provider/companies")
@@ -109,11 +177,23 @@ export function AccountPicker({
   );
   const workspace = session.workspaces.find((w) => w.id === selected);
   const template = templates.find((t) => "template:" + t.key === selected);
-  const preview: { name: string; brand?: Brand } | null = workspace
-    ? { name: workspace.name, brand: workspace.brand }
-    : template
-      ? { name: template.name, brand: template.brand }
-      : null;
+  // A client that exists already (joined as administrator) keeps its applications.
+  const existing = template
+    ? companies.find(
+        (c) => c.brand?.template === template.key || c.slug === template.slug,
+      )
+    : undefined;
+  const choosing = (!!template && !existing) || selected === "other";
+  const preview: { name: string; brand?: Brand; apps?: ProductId[] } | null =
+    workspace
+      ? { name: workspace.name, brand: workspace.brand, apps: workspace.apps }
+      : template
+        ? {
+            name: template.name,
+            brand: template.brand,
+            apps: existing?.tools?.filter((t) => t.enabled).map((t) => t.app),
+          }
+        : null;
 
   const create = async (body: Record<string, unknown>, slug: string) => {
     // A taken address gets a short suffix; everything else is reported as is.
@@ -138,10 +218,9 @@ export function AccountPicker({
     setError(null);
     try {
       let id = workspace?.id;
+      if (choosing && !apps.length)
+        throw Error("Choose at least one application");
       if (template) {
-        const existing = companies.find(
-          (c) => c.brand?.template === template.key || c.slug === template.slug,
-        );
         if (existing) {
           // The client exists already: join it as an administrator.
           await api(`/provider/companies/${existing.id}/admins`, {
@@ -153,7 +232,7 @@ export function AccountPicker({
             {
               name: template.name,
               adminEmail: session.user.email,
-              tools: allTools([...PRODUCT_IDS]),
+              tools: allTools(apps),
               template: template.key,
             },
             template.slug,
@@ -164,12 +243,11 @@ export function AccountPicker({
         const website = form.website.trim();
         if (website && !/^https:\/\//i.test(website))
           throw Error("Enter the official website as a full https:// address");
-        if (!form.apps.length) throw Error("Choose at least one application");
         id = await create(
           {
             name,
             adminEmail: session.user.email,
-            tools: allTools(form.apps),
+            tools: allTools(apps),
             brand: {
               displayName: name,
               sector: "general",
@@ -213,6 +291,7 @@ export function AccountPicker({
             value={selected}
             onChange={(e) => {
               setSelected(e.target.value);
+              setApps([]);
               setError(null);
             }}
           >
@@ -276,6 +355,11 @@ export function AccountPicker({
                   <span className="chip">{ROLE_LABEL[workspace.role]}</span>
                 )}
               </div>
+              {preview.apps?.length ? (
+                <AppBadges apps={preview.apps} />
+              ) : template && !existing ? (
+                <span className="muted small">New account: choose its applications below</span>
+              ) : null}
             </div>
           </div>
         )}
@@ -326,33 +410,29 @@ export function AccountPicker({
                 />
               </Field>
             </div>
-            <fieldset className="account-apps">
-              <legend>Applications</legend>
-              {PRODUCT_IDS.map((app) => (
-                <label key={app} className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={form.apps.includes(app)}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        apps: e.target.checked
-                          ? [...form.apps, app]
-                          : form.apps.filter((a) => a !== app),
-                      })
-                    }
-                  />
-                  {product(app).name}
-                </label>
-              ))}
-            </fieldset>
           </div>
+        )}
+
+        {choosing && (
+          <AppChoice
+            name={
+              selected === "other"
+                ? form.name.trim() || "this account"
+                : template!.brand.displayName || template!.name
+            }
+            value={apps}
+            onChange={(v) => {
+              setApps(v);
+              setError(null);
+            }}
+          />
         )}
 
         <ErrorBox error={error} />
         <div className="button-row">
           <Button primary busy={busy} disabled={!selected} onClick={proceed}>
-            Continue to applications <ArrowRight size={16} />
+            {choosing ? "Save and continue" : "Continue to applications"}{" "}
+            <ArrowRight size={16} />
           </Button>
           {onCancel && <Button onClick={onCancel}>Cancel</Button>}
         </div>

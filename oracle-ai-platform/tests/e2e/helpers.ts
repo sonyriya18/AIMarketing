@@ -51,6 +51,32 @@ export async function addAccount(
     if (apps.includes(a)) await c.check();
     else await c.uncheck();
   }
-  await page.getByRole("button", { name: /Continue to applications/ }).click();
+  await page.getByRole("button", { name: /Save and continue/ }).click();
+  await expect(homeHeading(page)).toBeVisible();
+}
+
+/** Opens an application from its card on the company home page. */
+export async function openAppCard(page: Page, name: string) {
+  await page
+    .locator(".product-card", {
+      has: page.getByRole("heading", { name, exact: true }),
+    })
+    .click();
+}
+
+/** Application names on the company home page cards. */
+export const appCards = (page: Page) =>
+  page.locator(".product-card h2").allTextContents();
+
+/** First entry to a client template: tick its applications, then save and continue. */
+export async function setUpTemplate(page: Page, label: string, apps: string[]) {
+  await expect(picker(page)).toBeVisible();
+  await page.getByLabel("Account", { exact: true }).selectOption({ label });
+  await expect(
+    page.getByRole("heading", { name: /Which applications does .* use\?/ }),
+  ).toBeVisible();
+  const box = page.getByRole("group", { name: "Applications" });
+  for (const a of apps) await box.getByLabel(a, { exact: true }).check();
+  await page.getByRole("button", { name: /Save and continue/ }).click();
   await expect(homeHeading(page)).toBeVisible();
 }

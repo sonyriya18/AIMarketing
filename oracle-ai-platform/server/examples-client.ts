@@ -17,65 +17,65 @@ interface Pack {
 const ENDEAVOUR: Pack = {
   names: {
     "C-101": "Endeavour partner briefing invitation (synthetic)",
-    "C-102": "Dan Murphy's new range update (synthetic)",
-    "C-103": "My Dan's welcome nurture (synthetic)",
-    "C-104": "Dan Murphy's monthly newsletter (synthetic)",
-    "C-105": "Dan Murphy's spirits range launch (synthetic)",
-    "C-106": "Win back lapsed My Dan's members (synthetic)",
+    "C-102": "Endeavour Group news update (synthetic)",
+    "C-103": "New subscriber welcome nurture (synthetic)",
+    "C-104": "Endeavour Group monthly newsletter (synthetic)",
+    "C-105": "Sustainability report launch (synthetic)",
+    "C-106": "Win back lapsed newsletter subscribers (synthetic)",
     "E-201": "Partner briefing invite email (synthetic)",
-    "E-202": "New range update email (synthetic)",
+    "E-202": "News update email (synthetic)",
     "F-301": "Partner briefing registration form (synthetic)",
     "EV-1": "Endeavour partner briefing (synthetic)",
     "EV-2": "Supplier roadshow Sydney (synthetic)",
     "EV-3": "Year-end partner planning briefing (synthetic)",
-    "D-1": "Dan Murphy's email (synthetic)",
-    "D-2": "Dan Murphy's SMS (synthetic)",
-    "SEG-A": "My Dan's newsletter audience (synthetic)",
-    "SEG-B": "Lapsed My Dan's members (synthetic)",
-    "SEG-C": "Age-verified wine buyers, partial export (synthetic)",
-    "SEG-D": "SMS weekend range audience (synthetic)",
-    "R-1": "Dan Murphy's daily sessions by device (synthetic)",
+    "D-1": "Endeavour Group email (synthetic)",
+    "D-2": "Endeavour Group SMS (synthetic)",
+    "SEG-A": "Endeavour Group newsletter subscribers (synthetic)",
+    "SEG-B": "Lapsed newsletter subscribers (synthetic)",
+    "SEG-C": "Supplier and partner contacts, partial export (synthetic)",
+    "SEG-D": "SMS event reminder audience (synthetic)",
+    "R-1": "endeavourgroup.com.au daily sessions by device (synthetic)",
   },
   subjects: { "E-201": "Join our partner briefing" },
   html: [
     ["Join our live product webinar", "Join our partner briefing"],
     [
       "In 45 minutes our team shows how to plan, launch and measure a campaign end to end, with time for your questions.",
-      "In 45 minutes our team shares updates from across Dan Murphy's, BWS and our hotels, with time for your questions.",
+      "In 45 minutes our team shares updates from across our stores and hotels, with time for your questions.",
     ],
     [
       "http://example.test/register",
-      "http://www.endeavourgroup.com.au/contact",
+      "https://www.endeavourgroup.com.au/contact",
     ],
-    ["What is new this month", "New at Dan Murphy's this month"],
+    ["What is new this month", "What is new at Endeavour Group this month"],
     [
       "Three improvements that save your team time: faster reports, simpler sharing and a new mobile view.",
-      "Explore the latest wine, beer and spirits on the official website. Please enjoy responsibly; 18+ only.",
+      "Read the latest news from our stores, hotels and people, and our sustainability progress, on the official website.",
     ],
-    ["https://example.test/news", "https://www.danmurphys.com.au/list/wine"],
-    ["#c74634", "#1c4220"],
+    ["https://example.test/news", "https://www.endeavourgroup.com.au/news-and-media"],
+    ["#c74634", "#14364a"],
   ],
   pages: {
-    "/webinar": "/my-dans",
-    "/blog/q4-trends": "/list/wine",
-    "/product": "/list/spirits",
-    "/pricing": "/list/beer",
-    "/": "/dm/home",
-    "/home": "/dm/home",
-    "/products/trail-tent-2p": "/product/shiraz-750ml-sample",
-    "/products/trail-tent-4p": "/product/sparkling-750ml-sample",
-    "/products/alpine-boot": "/product/gin-700ml-sample",
-    "/category/tents": "/list/wine",
-    "/category/boots": "/list/spirits",
-    "/blog/packing-list": "/blog/food-and-wine-pairing-sample",
-    "/sale": "/list/specials-sample",
-    "/size-guide": "/delivery-and-pickup-sample",
+    "/webinar": "/news-and-media",
+    "/blog/q4-trends": "/sustainability",
+    "/product": "/our-brands",
+    "/pricing": "/investor-relations",
+    "/": "/",
+    "/home": "/",
+    "/products/trail-tent-2p": "/careers/jobs/retail-team-member-sample",
+    "/products/trail-tent-4p": "/careers/jobs/hotel-team-member-sample",
+    "/products/alpine-boot": "/careers/jobs/distribution-centre-sample",
+    "/category/tents": "/careers/retail",
+    "/category/boots": "/careers/hotels",
+    "/blog/packing-list": "/news-and-media/sample-article",
+    "/sale": "/careers",
+    "/size-guide": "/contact",
   },
   tracking: {
-    view_product: "Product page viewed (wine, beer or spirits)",
-    add_to_cart: "Item added to cart",
-    checkout_start: "Checkout started (age-verified)",
-    purchase: "Order confirmed",
+    view_product: "Job listing viewed (careers)",
+    add_to_cart: "Application started",
+    checkout_start: "Application details completed",
+    purchase: "Application submitted",
   },
   country: (c) => (c === "NZ" ? "NZ" : "AU"),
   phone: [["+155", "+614"]],
@@ -196,5 +196,20 @@ export function clientExample(
     // Money in the source's reporting currency; the one deliberately foreign row stays foreign.
     if (r.type === "opportunity" && r.currency === "USD") r.currency = currency;
     return r;
+  });
+}
+
+/**
+ * The loaded sample sits in a dataset named "Sample data (synthetic)", so each name no longer
+ * repeats "(synthetic)". Only display names change; ids, numbers and links stay as they are.
+ */
+export function plainSampleNames(records: Rec[]): Rec[] {
+  const plain = (v: unknown) =>
+    typeof v === "string" ? v.replace(/\s*\(synthetic\)/gi, "").trim() : v;
+  return records.map((r) => {
+    const out: Rec = { ...r };
+    for (const k of ["name", "title", "subject", "description", "label"])
+      if (typeof out[k] === "string") out[k] = plain(out[k]);
+    return out;
   });
 }

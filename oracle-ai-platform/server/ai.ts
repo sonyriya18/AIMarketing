@@ -987,7 +987,7 @@ export function validateEmailProposal(
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.blocks))
     throw Error("the AI did not return an email");
   // Links are never invented: an address must already be in the email or in the client's link
-  // table (its known pages). A link name such as DM_WINE is turned into its page address.
+  // table (its known pages). A link name such as EG_NEWS is turned into its page address.
   const knownUrls = new Set(
     before.blocks
       .flatMap((b) => [b.url, b.url2 || ""])

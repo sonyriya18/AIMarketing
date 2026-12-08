@@ -141,18 +141,18 @@ export const PACKS: Record<PackId, ContentPack> = {
     brand: (a) => ({ ...neutralBrand('Amil Dental', { ...a.brand, domain: a.brand.domain || 'amildental.com.br' }), wordmark: ['amil', ' dental'], name: 'Amil Dental', memberAreaLabel: null }),
   },
   endeavour_business: {
-    id: 'endeavour_business', version: 'endeavour-dm-journeys-2026-12-07.1', label: "Dan Murphy's business templates (Endeavour Group)",
+    id: 'endeavour_business', version: 'endeavour-group-journeys-2026-12-08.1', label: 'Endeavour Group business templates',
     templates: [...journeyEmailTemplates('liquor'),
-      t('DM-BIZ-SMS-RANGE', 'New range SMS', 'SMS', 'promo', 'Age-verified customers with SMS consent', { sms: { text: "Hi ${CONTACTS_LIST.FIRST_NAME}, see what is new at Dan Murphy's: ${clickthrough('NEW_RANGE')} Please enjoy responsibly. 18+ only. Reply STOP to opt out" } }),
-      t('DM-BIZ-SMS-WELCOME', 'Welcome SMS', 'SMS', 'welcome', 'Verified new account holders', { sms: { text: "Welcome to Dan Murphy's. Get started with your account: ${clickthrough('MY_ACCOUNT')} 18+ only. Reply STOP to opt out" } }),
-      t('DM-BIZ-PUSH-RANGE', 'New range push', 'WebPush', 'promo', 'Age-verified customers with push consent', { push: { title: "New at Dan Murphy's", body: 'Explore the latest range on the official website. Please enjoy responsibly.', link: 'NEW_RANGE', button1: 'Explore', button2: '', imageUrl: '' } }),
+      t('EG-BIZ-SMS-NEWS', 'News SMS', 'SMS', 'promo', 'Opted-in, age-verified subscribers with SMS consent', { sms: { text: "Hi ${CONTACTS_LIST.FIRST_NAME}, read the latest Endeavour Group news: ${clickthrough('EG_NEWS')} Reply STOP to opt out" } }),
+      t('EG-BIZ-SMS-WELCOME', 'Welcome SMS', 'SMS', 'welcome', 'New subscribers with SMS consent', { sms: { text: "Welcome to Endeavour Group updates. Learn who we are: ${clickthrough('EG_ABOUT')} Reply STOP to opt out" } }),
+      t('EG-BIZ-PUSH-NEWS', 'News push', 'WebPush', 'promo', 'Opted-in subscribers with push consent', { push: { title: 'News from Endeavour Group', body: 'Read the latest updates from our stores, hotels and people.', link: 'EG_NEWS', button1: 'Read', button2: '', imageUrl: '' } }),
     ],
     images: STARTER_IMAGES, profiles: STARTER_PROFILES, tokens: STARTER_TOKENS,
-    brand: (a) => ({ ...neutralBrand("Dan Murphy's", { ...a.brand, domain: a.brand.domain || 'danmurphys.com.au' }), wordmark: ['Dan Murphy\'s', ''], name: "Dan Murphy's", memberAreaLabel: 'My account' }),
+    brand: (a) => ({ ...neutralBrand('Endeavour Group', { ...a.brand, domain: a.brand.domain || 'endeavourgroup.com.au' }), wordmark: ['endeavour', ' group'], name: 'Endeavour Group', memberAreaLabel: null }),
   },
 };
 
-/** Business detected from the account: Amil Dental, Endeavour Group - Dan Murphy's, or general. */
+/** Business detected from the account: Amil Dental, Endeavour Group, or general. */
 export function businessOf(pack: ContentPack): 'dental' | 'general' | 'liquor' {
   return pack.id === 'starter' ? 'general' : pack.id === 'endeavour_business' ? 'liquor' : 'dental';
 }
@@ -162,9 +162,10 @@ export function packFor(account: Account): ContentPack {
   let officialAmil = false;
   try { officialAmil = /^(www\.)?amildental\.com\.br$/.test(new URL(businessWebsite(account) || '').hostname); } catch { /* Unknown business needs its own brand settings. */ }
   if (configuredBusiness(account.name)?.key === 'amil_dental' || officialAmil) return PACKS.amil_business;
-  let officialDanMurphys = false;
-  try { officialDanMurphys = /^(www\.)?danmurphys\.com\.au$/.test(new URL(businessWebsite(account) || '').hostname); } catch { /* Unknown business needs its own brand settings. */ }
-  return configuredBusiness(account.name)?.key === 'endeavour_dm' || officialDanMurphys ? PACKS.endeavour_business : PACKS.starter;
+  let officialEndeavour = false;
+  try { officialEndeavour = /^(www\.)?(endeavourgroup\.com\.au|danmurphys\.com\.au)$/.test(new URL(businessWebsite(account) || '').hostname); } catch { /* Unknown business needs its own brand settings. */ }
+  const key = configuredBusiness(account.name)?.key;
+  return key === 'endeavour_group' || key === 'endeavour_dm' || officialEndeavour ? PACKS.endeavour_business : PACKS.starter;
 }
 
 export function rankPackTemplates(pack: ContentPack, ch: TemplateChannel, topic: CampaignTopic): AmilTemplate[] {

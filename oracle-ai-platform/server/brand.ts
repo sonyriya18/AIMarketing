@@ -167,5 +167,19 @@ export async function upgradeClientTemplates(db: {
       r.id,
       JSON.stringify({ ...current, appLinks: r.brand?.appLinks || {} }),
     ]);
-  return rows.length;
+  // Endeavour Group companies point at the Endeavour Group Responsys account and website
+  // (earlier versions used the "Endeavour Group - DM" account with Dan Murphy's content).
+  const eg = await db.query(
+    "SELECT id,brand FROM workspaces WHERE brand->>'template'='endeavour-group' AND brand->>'responsysAccount'='Endeavour Group - DM'",
+  );
+  for (const r of eg.rows)
+    await db.query("UPDATE workspaces SET brand=$2 WHERE id=$1", [
+      r.id,
+      JSON.stringify({
+        ...r.brand,
+        responsysAccount: current.responsysAccount,
+        responsysWebsite: current.responsysWebsite,
+      }),
+    ]);
+  return rows.length + eg.rows.length;
 }
