@@ -2,7 +2,8 @@
 // - Oracle Commerce plan listings (e.g. Amil: personal and business plans, prices as published),
 //   with the member benefits the store publishes (for current customers only);
 // - a Shopify store's public product list, or products with prices in the page's structured data;
-// - brand pages linked from the site (e.g. Endeavour Group: ALH, BWS, Dan Murphy's…), no prices;
+// - otherwise, cards for the news articles, brand pages and key pages the home page links to, each
+//   with the page's own title and description, no prices (links that redirect home are left out);
 // - offers published on the home page.
 // Everything is copied as published, with the date it was read. Nothing is invented: when the
 // website shows none of these, the catalogue is empty and the screens stay as they were.
@@ -10,6 +11,7 @@ import { createHash } from "node:crypto";
 import { commerceBenefits, commercePlans, planListings, plainText, plansUrl, type CommercePlan } from "../shared/commerce-plans";
 import { categoriesOf, type Catalog, type Offer, type Product } from "../shared/products";
 import { BROWSER_UA, checkWebsite, decode, safeGet } from "./website-brand";
+import { PAGE_GROUPS, pageCandidates, pageCards, type PageCard } from "../shared/website-pages";
 import { parseShopifyJson, websiteOffers } from "./catalog-feed";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
@@ -155,6 +157,23 @@ export function buildWebsiteCatalog(input: {
   };
 }
 
+/** Replaces link-only brand cards with page cards read from the website (news, brands, key pages). */
+export function withPageCards(catalog: Catalog, cards: PageCard[]): Catalog {
+  const products: Product[] = [
+    ...catalog.products.filter((p) => p.kind !== "brand"),
+    ...cards.map((c): Product => ({
+      id: (c.group === PAGE_GROUPS.brands ? "brand-" : "page-") + hash(c.url),
+      title: c.title,
+      url: c.url,
+      description: c.description,
+      availability: "unknown",
+      category: c.group,
+      kind: c.group === PAGE_GROUPS.brands ? "brand" : "page",
+    })),
+  ];
+  return { ...catalog, products, categories: categoriesOf(products) };
+}
+
 /** Reads the official website (public HTTPS only, same protections as the brand reader). */
 export async function readWebsiteCatalog(website: string, timeoutMs = 25_000): Promise<Catalog> {
   const ctl = new AbortController();
@@ -197,17 +216,17 @@ export async function readWebsiteCatalog(website: string, timeoutMs = 25_000): P
         /* no public product list */
       }
     const catalog = buildWebsiteCatalog({ website, html, pageUrl: page.url, checkedAt, commerce, shopify });
-    // Brand links must still open their own page: drop links that now redirect to the home page.
-    const brands = catalog.products.filter((p) => p.kind === "brand");
-    if (brands.length) {
-      const live = await Promise.allSettled(brands.map((p) => read(new URL(p.url), "text/html,application/xhtml+xml")));
-      const keep = new Map<string, string>();
-      live.forEach((r, i) => {
-        if (r.status !== "fulfilled") return;
-        const final = new URL(r.value.url);
-        if (!/^\/(home|index(\.html?)?)?\/?$/i.test(final.pathname)) keep.set(brands[i]!.id, final.href);
-      });
-      catalog.products = catalog.products.flatMap((p) => (p.kind !== "brand" ? [p] : keep.has(p.id) ? [{ ...p, url: keep.get(p.id)! }] : []));
+    // Websites without plans or products: cards for the news, brand and key pages the home page links to,
+    // as each page publishes them. Links that now redirect to the home page are left out.
+    if (!catalog.products.some((p) => p.kind !== "brand")) {
+      const candidates = pageCandidates(html, page.url);
+      const read2 = await Promise.allSettled(
+        candidates.map(async (candidate) => {
+          const got = await read(new URL(candidate.url), "text/html,application/xhtml+xml");
+          return { candidate, url: got.url, html: got.body.toString("utf8") };
+        }),
+      );
+      return withPageCards(catalog, pageCards(read2.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])), page.url, html));
     }
     return catalog;
   } finally {

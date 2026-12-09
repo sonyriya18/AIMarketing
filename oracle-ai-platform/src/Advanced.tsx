@@ -698,8 +698,8 @@ export function NurtureBuilder({
                   {step.email.blocks.map((b, i) =>
                     b.type === "products" ? (
                       <p className="notice" key={i} data-testid="program-plan-cards">
-                        Plan cards from the official website ({readProductBlock(b.text2)?.items.map((x) => x.title).join(", ")}): names,
-                        coverage and prices as published
+                        {readProductBlock(b.text2)?.items.some((x) => x.kind === "plan") ? "Plan cards" : "Website cards"} from the official website ({readProductBlock(b.text2)?.items.map((x) => x.title).join(", ")}):{" "}
+                        {readProductBlock(b.text2)?.items.some((x) => x.kind === "plan") ? "names, coverage and prices" : "titles and descriptions"} as published
                         {readProductBlock(b.text2)?.checkedAt ? ` on ${shortDate(readProductBlock(b.text2)!.checkedAt)}` : ""}. They are not
                         edited here; check them on the website before sending.
                       </p>

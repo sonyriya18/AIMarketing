@@ -20,7 +20,7 @@ export interface Product {
   brand?: string;
   category?: string;
   /** What the card shows: a product with a price, a plan (price per month etc.) or a brand/page. */
-  kind?: "product" | "plan" | "brand";
+  kind?: "product" | "plan" | "brand" | "page";
   /** Plan details exactly as the website prints them (labels in its own language). */
   plan?: PlanInfo;
 }
@@ -173,7 +173,7 @@ export function snap(p: Product): ProductSnap {
     ...(p.currency ? { currency: p.currency } : {}),
     ...(p.category ? { category: p.category } : {}),
     ...(p.kind && p.kind !== "product" ? { kind: p.kind } : {}),
-    ...(p.kind === "brand" && p.description ? { description: p.description.slice(0, 300) } : {}),
+    ...((p.kind === "brand" || p.kind === "page") && p.description ? { description: p.description.slice(0, 300) } : {}),
     ...(p.plan ? { plan: p.plan } : {}),
   };
 }
@@ -219,8 +219,8 @@ export function readProductBlock(s: string | undefined): ProductBlockData | null
         ...(num(x.salePrice) !== undefined ? { salePrice: num(x.salePrice) } : {}),
         ...(typeof x.currency === "string" ? { currency: x.currency.slice(0, 3).toUpperCase() } : {}),
         ...(typeof x.category === "string" ? { category: x.category.slice(0, 80) } : {}),
-        ...(x.kind === "plan" || x.kind === "brand" ? { kind: x.kind } : {}),
-        ...(x.kind === "brand" && txt(x.description, 300) ? { description: txt(x.description, 300) } : {}),
+        ...(x.kind === "plan" || x.kind === "brand" || x.kind === "page" ? { kind: x.kind } : {}),
+        ...((x.kind === "brand" || x.kind === "page") && txt(x.description, 300) ? { description: txt(x.description, 300) } : {}),
         ...(x.kind === "plan" && readPlan(x.plan) ? { plan: readPlan(x.plan) } : {}),
       }));
     const goal: PickGoal = ["offers", "new", "category", "manual"].includes(d.goal) ? d.goal : "manual";
@@ -409,6 +409,26 @@ export function productAudiences(c: Pick<Catalog, "products" | "categories"> & P
       activation: `Email the ${plural(Math.min(brands.length, 6), "brand card")} from the website (${brands.slice(0, 3).map((p) => p.title).join(", ")}), each linking to its brand page; follow the client's marketing rules`,
       size: { products: brands.length, onSale: 0 },
     });
+  const news = c.products.filter((p) => p.kind === "page" && p.category === "Latest news");
+  if (news.length)
+    out.push({
+      id: "news",
+      name: "News readers",
+      who: `Read news on the ${brand} website in the last 30 days`,
+      request: "People who viewed a news article on the website in the last 30 days, with email consent",
+      activation: `Email the ${plural(Math.min(news.length, 6), "latest news card")} from the website (${news.slice(0, 2).map((p) => `"${p.title}"`).join(", ")}), each linking to its article`,
+      size: { products: news.length, onSale: 0 },
+    });
+  const keyPages = c.products.filter((p) => p.kind === "page" && p.category !== "Latest news");
+  if (keyPages.length)
+    out.push({
+      id: "pages",
+      name: "Key page visitors",
+      who: `Visited ${keyPages.slice(0, 2).map((p) => p.title).join(" or ")} on the ${brand} website in the last 30 days`,
+      request: `People who viewed ${keyPages.slice(0, 3).map((p) => p.title).join(", ")} pages on the website in the last 30 days, with email consent`,
+      activation: `Email the ${plural(Math.min(keyPages.length, 6), "page card")} from the website, each linking to its page`,
+      size: { products: keyPages.length, onSale: 0 },
+    });
   const shopItems = c.products.filter((p) => !p.kind || p.kind === "product");
   for (const cat of c.categories.filter((x) => shopItems.some((p) => p.category === x.name)).slice(0, 4)) {
     const items = shopItems.filter((p) => p.category === cat.name);
@@ -475,8 +495,8 @@ export function catalogDocument(c: Catalog, brand = "The company") {
   const sold = c.products.filter((p) => p.availability === "out_of_stock").length;
   if (c.feed?.kind === "website") {
     const lines = [
-      `${brand} official website (checked ${c.checkedAt || "unknown"}): ${c.products.length} published ${c.products.every((p) => p.kind === "brand") ? "brands" : c.products.some((p) => p.kind === "plan") ? "plans" : "products"}.`,
-      ...c.products.slice(0, 12).map((p) => `${p.kind === "brand" ? "Brand" : p.kind === "plan" ? `Plan (${p.plan?.group || p.category || "plans"})` : "Product"}: ${p.title}${priceText(p) ? ` – ${priceText(p)}` : ""}${p.plan?.coverage ? ` – ${p.plan.coverage}` : ""} (${p.url})`),
+      `${brand} official website (checked ${c.checkedAt || "unknown"}): ${c.products.length} published ${c.products.every((p) => p.kind === "brand") ? "brands" : c.products.every((p) => p.kind === "brand" || p.kind === "page") ? "news, brand and key pages" : c.products.some((p) => p.kind === "plan") ? "plans" : "products"}.`,
+      ...c.products.slice(0, 14).map((p) => `${p.kind === "brand" ? "Brand" : p.kind === "page" ? (p.category === "Latest news" ? "News" : "Page") : p.kind === "plan" ? `Plan (${p.plan?.group || p.category || "plans"})` : "Product"}: ${p.title}${priceText(p) ? ` – ${priceText(p)}` : ""}${p.plan?.coverage ? ` – ${p.plan.coverage}` : ""}${(p.kind === "page" || p.kind === "brand") && p.description ? ` – ${p.description}` : ""} (${p.url})`),
       ...c.offers.slice(0, 6).map((o) => `${o.audience === "members" ? "Member benefit (current customers only)" : "Offer"} "${o.title}": ${o.text} (${o.url})`),
       "Prices, plans and offers may only be quoted exactly as listed here, with the date they were checked. Member benefits must never be offered to prospects.",
     ];

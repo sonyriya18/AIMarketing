@@ -512,25 +512,36 @@ export function withComparePlans(program: Program, catalog: Catalog | null | und
   if (!["welcome", "reengage", "lead_nurture"].includes(goal) || catalog?.feed?.kind !== "website") return program;
   const plans = catalog.products.filter((p) => p.kind === "plan" && p.plan);
   const group = plans[0]?.plan?.group;
-  const cards = plans.filter((p) => p.plan!.group === group).slice(0, 3);
+  // Websites without plans: the first group of news, brand or key-page cards instead.
+  const lead = plans.length ? undefined : catalog.products.find((p) => p.kind === "page" || p.kind === "brand")?.category;
+  const cards = plans.length
+    ? plans.filter((p) => p.plan!.group === group).slice(0, 3)
+    : catalog.products.filter((p) => (p.kind === "page" || p.kind === "brand") && p.category === lead).slice(0, 3);
+  const name = brand.displayName || "our";
+  const copy = plans.length
+    ? { title: "Compare plans", subject: `Compare the ${name} plans`, pre: "What each plan covers and its price as published on our website.", head: "Find the plan that fits you", text: "Compare what each plan covers and its published price, then choose the one that fits.", button: "See all plans" }
+    : lead === "Latest news"
+      ? { title: "Latest news", subject: `The latest news from ${name}`, pre: "Recent stories, as published on our website.", head: `Latest news from ${name}`, text: "Catch up on what's new, as published on our website.", button: "Visit our website" }
+      : lead === "Brands"
+        ? { title: "Our brands", subject: `Discover the ${name} brands`, pre: "Get to know our brands.", head: `Discover the ${name} brands`, text: "Get to know our brands, as presented on our website.", button: "Visit our website" }
+        : { title: "Find out more", subject: `Find out more about ${name}`, pre: "A few places to start on our website.", head: `Find out more about ${name}`, text: "A few places to start, as published on our website.", button: "Visit our website" };
   if (cards.length < 2 || program.steps.some((s) => s.id === "cp1") || program.steps.length > 14) return program;
   const first = program.steps.find((s) => s.type === "email" && s.next);
   if (!first) return program;
-  const name = brand.displayName || "our";
   const steps = program.steps.map((s) => (s.id === first.id ? { ...s, next: "cpw" } : s));
   steps.splice(steps.indexOf(steps.find((s) => s.id === first.id)!) + 1, 0,
     { id: "cpw", type: "wait", title: "Wait 2 days", waitDays: 2, next: "cp1" },
     {
       id: "cp1",
       type: "email",
-      title: "Compare plans",
+      title: copy.title,
       next: first.next,
       email: {
-        subject: `Compare the ${name} plans`,
-        preheader: "What each plan covers and its price as published on our website.",
+        subject: copy.subject,
+        preheader: copy.pre,
         blocks: [
-          { type: "heading", text: "Find the plan that fits you", url: "" },
-          { type: "text", text: "Compare what each plan covers and its published price, then choose the one that fits.", url: "" },
+          { type: "heading", text: copy.head, url: "" },
+          { type: "text", text: copy.text, url: "" },
           {
             type: "products",
             text: "",
@@ -539,10 +550,10 @@ export function withComparePlans(program: Program, catalog: Catalog | null | und
               checkedAt: catalog.checkedAt || new Date().toISOString(),
               goal: "category",
               ...(cards[0]!.category ? { category: cards[0]!.category } : {}),
-              items: cards.map((p) => ({ id: p.id, title: p.title, url: p.url, ...(p.price !== undefined ? { price: p.price } : {}), category: p.category, kind: "plan" as const, plan: p.plan })),
+              items: cards.map((p) => ({ id: p.id, title: p.title, url: p.url, ...(p.price !== undefined ? { price: p.price } : {}), category: p.category, kind: p.kind, ...(p.plan ? { plan: p.plan } : {}), ...(p.description && p.kind !== "plan" ? { description: p.description.slice(0, 300) } : {}) })),
             }),
           },
-          { type: "button", text: "See all plans", url: site(brand) },
+          { type: "button", text: copy.button, url: site(brand) },
         ],
       },
     },

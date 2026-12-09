@@ -56,7 +56,7 @@ export function ProductCard({ p, compact = false, action }: { p: Product; compac
         {p.category && <span className="pc-cat">{p.category}</span>}
         <strong title={p.title}>{p.title}</strong>
         <span className="pc-price">
-          {p.kind === "brand" ? null : p.plan ? (
+          {p.kind === "brand" || p.kind === "page" ? null : p.plan ? (
             <b>{priceText(p)}</b>
           ) : onSale(p) ? (
             <>
@@ -73,7 +73,7 @@ export function ProductCard({ p, compact = false, action }: { p: Product; compac
         ) : null}
         <span className="pc-links">
           <a href={p.url} target="_blank" rel="noreferrer">
-            {p.kind === "plan" ? "View plan" : p.kind === "brand" ? "View brand page" : "View product"} <ExternalLink size={12} />
+            {p.kind === "plan" ? "View plan" : p.kind === "brand" ? "View brand page" : p.kind === "page" ? "View page" : "View product"} <ExternalLink size={12} />
           </a>
           {action}
         </span>

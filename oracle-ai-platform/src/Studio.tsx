@@ -906,7 +906,7 @@ const BLOCK_LABEL: Record<BlockType, string> = {
   divider: "Divider",
   columns: "2 columns",
   bullets: "Bullet list",
-  products: "Product, plan or brand cards",
+  products: "Website or product cards",
   offer: "Website offer",
 };
 type Starter = {
@@ -1298,8 +1298,8 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
             const pl = p.plan;
             return cell(`${pl.group ? `<span style="display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:${button};font-weight:bold;margin:0 0 6px;font-family:${SANS}">${esc(pl.group)}</span>` : ""}<a href="${esc(safeUrl(p.url))}" style="font-family:${head};font-size:16px;line-height:1.3;color:${ink};text-decoration:none;font-weight:bold">${esc(p.title)}</a>${pl.coverage ? `<p style="margin:6px 0 0;font-size:12px;line-height:1.45;color:#5a5a5e">${esc(pl.coverage)}</p>` : ""}${pl.features.length ? `<ul style="margin:8px 0 0;padding:0 0 0 16px;font-size:12px;line-height:1.5;color:#3a3a3c">${pl.features.slice(0, 4).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}${pl.procedures ? `<p style="margin:6px 0 0;font-size:12px;color:#5a5a5e">${esc(pl.procedures)}</p>` : ""}<p style="margin:12px 0 0;font-size:12px;color:#5a5a5e">${esc(pl.priceFrom)}</p><p style="margin:0;font-size:22px;line-height:1.2;font-weight:bold;color:${ink}">${esc(pl.price)}</p>${pl.pricePer ? `<p style="margin:0;font-size:12px;color:#5a5a5e">${esc(pl.pricePer)}</p>` : ""}${pl.payments.length ? `<p style="margin:6px 0 10px;font-size:11px;line-height:1.45;color:#8a8a8e">${pl.payments.slice(0, 3).map(esc).join("<br>")}</p>` : `<p style="margin:0 0 10px"></p>`}${link(p.url, pl.button || "View plan details")}`);
           }
-          if (p.kind === "brand")
-            return cell(`<a href="${esc(safeUrl(p.url))}" style="font-family:${head};font-size:16px;line-height:1.3;color:${ink};text-decoration:none;font-weight:bold">${esc(p.title)}</a>${p.description ? `<p style="margin:6px 0 10px;font-size:13px;line-height:1.5;color:#3a3a3c">${esc(p.description)}</p>` : `<p style="margin:0 0 10px"></p>`}${link(p.url, "Explore")}`);
+          if (p.kind === "brand" || p.kind === "page")
+            return cell(`<a href="${esc(safeUrl(p.url))}" style="font-family:${head};font-size:16px;line-height:1.3;color:${ink};text-decoration:none;font-weight:bold">${esc(p.title)}</a>${p.description ? `<p style="margin:6px 0 10px;font-size:13px;line-height:1.5;color:#3a3a3c">${esc(p.description)}</p>` : `<p style="margin:0 0 10px"></p>`}${link(p.url, p.kind === "brand" ? "Explore" : p.category === "Latest news" ? "Read more" : "Learn more")}`);
           const sale = p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price;
           const pct = sale ? Math.round((1 - p.salePrice! / p.price!) * 100) : 0;
           const price = sale
@@ -1314,7 +1314,7 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
             return "";
           }
         })();
-        return `${b.text ? `<h2 style="font-family:${head};font-size:20px;line-height:1.3;margin:8px 0 12px;color:${ink}">${esc(b.text)}</h2>` : ""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px;width:calc(100% + 12px)">${rows.map((r) => `<tr>${r.map(card).join("")}${r.length < cols ? `<td width="${Math.floor(100 / cols) * (cols - r.length)}%"></td>` : ""}</tr>`).join("")}</table><p style="font-size:11px;color:#8a8a8e;margin:0 0 16px">${d.items.every((x) => x.kind === "brand") ? `Brands as listed on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}.` : d.items.some((x) => x.kind === "plan") ? `Prices as published on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}. Check conditions, eligibility and availability on the official website.` : `Prices and availability as listed on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}; they may change.`}</p>`;
+        return `${b.text ? `<h2 style="font-family:${head};font-size:20px;line-height:1.3;margin:8px 0 12px;color:${ink}">${esc(b.text)}</h2>` : ""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px;width:calc(100% + 12px)">${rows.map((r) => `<tr>${r.map(card).join("")}${r.length < cols ? `<td width="${Math.floor(100 / cols) * (cols - r.length)}%"></td>` : ""}</tr>`).join("")}</table><p style="font-size:11px;color:#8a8a8e;margin:0 0 16px">${d.items.every((x) => x.kind === "brand") ? `Brands as listed on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}.` : d.items.every((x) => x.kind === "brand" || x.kind === "page") ? `Content as published on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}. See the official website for full and current details.` : d.items.some((x) => x.kind === "plan") ? `Prices as published on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}. Check conditions, eligibility and availability on the official website.` : `Prices and availability as listed on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}; they may change.`}</p>`;
       }
       if (b.type === "offer") {
         const st = readOfferStamp(b.text2);
@@ -1425,8 +1425,8 @@ export function emailChecks(
       out.push({
         ok: !old,
         text: old
-          ? `${d.items.every((x) => x.kind === "brand") ? "Brand cards were" : "Prices were"} checked ${ago(d.checkedAt)}: refresh them before sending`
-          : `${d.items.length} ${d.items.some((x) => x.kind === "plan") ? "plan card(s) with published prices" : d.items.every((x) => x.kind === "brand") ? "brand card(s) from the website" : "product(s) with prices"} checked ${ago(d.checkedAt)}`,
+          ? `${d.items.every((x) => x.kind === "brand" || x.kind === "page") ? "Website cards were" : "Prices were"} checked ${ago(d.checkedAt)}: refresh them before sending`
+          : `${d.items.length} ${d.items.some((x) => x.kind === "plan") ? "plan card(s) with published prices" : d.items.every((x) => x.kind === "brand") ? "brand card(s) from the website" : d.items.every((x) => x.kind === "brand" || x.kind === "page") ? "news, brand or page card(s) from the website" : "product(s) with prices"} checked ${ago(d.checkedAt)}`,
       });
       if (catalog?.products.length) {
         const drift = blockDrift(d, catalog.products);
@@ -1490,9 +1490,15 @@ function ShopStrip({
   if (shop.feed?.kind === "website") {
     const plans = shop.products.filter((p) => p.kind === "plan");
     const brands = shop.products.filter((p) => p.kind === "brand");
+    const pages = shop.products.filter((p) => p.kind === "page");
+    const news = pages.filter((p) => p.category === "Latest news");
     const groups = [...new Set(plans.map((p) => p.plan?.group || ""))].filter(Boolean);
     const members = shop.offers.filter((o) => o.audience === "members").length;
-    const what = plans.length ? `${plans.length} plan(s)` : brands.length ? `${brands.length} brand page(s)` : `${shop.products.length} product(s) with prices`;
+    const what = plans.length
+      ? `${plans.length} plan(s)`
+      : brands.length || pages.length
+        ? [news.length ? `${news.length} news article(s)` : "", brands.length ? `${brands.length} brand page(s)` : "", pages.length - news.length ? `${pages.length - news.length} key page(s)` : ""].filter(Boolean).join(", ")
+        : `${shop.products.length} product(s) with prices`;
     return (
       <div className="shop-strip" data-testid="shop-strip">
         <div>
@@ -1508,7 +1514,7 @@ function ShopStrip({
         <span>
           {!!shop.products.length && (
             <Button onClick={onSale}>
-              <Plus size={14} /> {plans.length ? "Add plan cards" : brands.length ? "Add brand cards" : "Add product cards"}
+              <Plus size={14} /> {plans.length ? "Add plan cards" : news.length ? "Add news cards" : brands.length ? "Add brand cards" : pages.length ? "Add page cards" : "Add product cards"}
             </Button>
           )}
           {!!shop.offers.length && (
@@ -1621,7 +1627,7 @@ function ProductBlockEditor({
             {p.image ? <img src={p.image} alt="" referrerPolicy="no-referrer" /> : <span />}
             <span className="pp-title">{p.title}</span>
             <span className="pp-price">
-              {p.kind === "brand" ? null : p.plan ? (
+              {p.kind === "brand" || p.kind === "page" ? null : p.plan ? (
                 <b>{p.plan.price}</b>
               ) : p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price ? (
                 <>
@@ -1657,7 +1663,7 @@ function ProductBlockEditor({
             .map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
-                {p.kind === "brand" ? "" : ` – ${p.plan ? p.plan.price : money(p.salePrice ?? p.price, p.currency)}`}
+                {p.kind === "brand" || p.kind === "page" ? "" : ` – ${p.plan ? p.plan.price : money(p.salePrice ?? p.price, p.currency)}`}
               </option>
             ))}
         </select>
@@ -1923,7 +1929,11 @@ export function EmailBuilder({
           ? "Compare our plans"
           : items.every((p) => p.kind === "brand")
             ? "Our brands"
-            : g === "offers"
+            : items.every((p) => p.kind === "page")
+              ? items[0]!.category === "Latest news"
+                ? "Latest news"
+                : "Find out more"
+              : g === "offers"
               ? "On sale now"
               : g === "category" && opts.category
                 ? `Shop ${opts.category}`
@@ -1958,36 +1968,34 @@ export function EmailBuilder({
     const n = client.displayName || brand;
     if (shop?.feed?.kind === "website") {
       const plans = shop.products.filter((p) => p.kind === "plan");
-      const brands = shop.products.filter((p) => p.kind === "brand");
-      const first = plans[0]?.plan?.group;
+      const cardsOnly = !plans.length && shop.products.every((p) => p.kind === "brand" || p.kind === "page");
+      const lead = cardsOnly ? shop.products[0]?.category : undefined;
+      const kind = lead === "Latest news" ? "news" : lead === "Brands" ? "brands" : lead ? "pages" : "";
       // Prospects get the first listing's plan cards; member benefits are never in this email.
       const cards = plans.length
-        ? productBlock("category", { category: first ? plans[0]!.category : undefined, count: 3 }, "")
-        : productBlock("new", { count: brands.length ? 6 : 3 }, "");
+        ? productBlock("category", { category: plans[0]!.category, count: 3 }, "")
+        : lead
+          ? productBlock("category", { category: lead, count: 6 }, "")
+          : productBlock("new", { count: 3 }, "");
       const offer = shop.offers.find((o) => o.audience !== "members");
-      setSubject(plans.length ? `${n}: compare our plans` : brands.length ? `${n}: our brands` : `${n}: picked for you`);
-      setPreheader(
-        plans.length
-          ? `See what each ${n} plan covers and its published price, then choose the one that fits.`
-          : brands.length
-            ? `Explore the ${n} brands.`
-            : `A few products from ${n}, with the prices published today.`,
-      );
+      const copy = plans.length
+        ? { subject: `${n}: compare our plans`, pre: `See what each ${n} plan covers and its published price, then choose the one that fits.`, head: "Find the plan that fits you", text: `Compare the ${n} plans side by side: what each one covers and its price as published on our website today.`, button: "See all plans" }
+        : kind === "news"
+          ? { subject: `${n}: the latest news`, pre: `Catch up on the latest stories from ${n}.`, head: `Latest news from ${n}`, text: `Here is what's new at ${n}, as published on our website.`, button: "Visit our website" }
+          : kind === "brands"
+            ? { subject: `${n}: our brands`, pre: `Explore the ${n} brands.`, head: `Discover the ${n} brands`, text: `Get to know the brands of ${n}.`, button: "Visit our website" }
+            : kind === "pages"
+              ? { subject: `${n}: find out more`, pre: `A quick guide to what ${n} offers, from our website.`, head: `Find out more about ${n}`, text: `A few places to start on the ${n} website.`, button: "Visit our website" }
+              : { subject: `${n}: picked for you`, pre: `A few products from ${n}, with the prices published today.`, head: "Picked for you", text: `A few products from ${n}, with the prices published on our website today.`, button: "Visit our website" };
+      setSubject(copy.subject);
+      setPreheader(copy.pre);
       setBlocks(
         [
-          { type: "heading", text: plans.length ? "Find the plan that fits you" : brands.length ? `Discover the ${n} brands` : "Picked for you", url: "" },
-          {
-            type: "text",
-            text: plans.length
-              ? `Compare the ${n} plans side by side: what each one covers and its price as published on our website today.`
-              : brands.length
-                ? `Get to know the brands of ${n}.`
-                : `A few products from ${n}, with the prices published on our website today.`,
-            url: "",
-          },
+          { type: "heading", text: copy.head, url: "" },
+          { type: "text", text: copy.text, url: "" },
           ...(cards ? [cards] : []),
           ...(offer ? [offerBlock(offer)] : []),
-          { type: "button", text: plans.length ? "See all plans" : "Visit our website", url: pageFor("home") },
+          { type: "button", text: copy.button, url: pageFor("home") },
         ].map((b) => ({ ...b, id: newId() })) as Block[],
       );
       return;
@@ -2132,8 +2140,12 @@ export function EmailBuilder({
                     {shop.feed?.kind === "website"
                       ? shop.products.some((p) => p.kind === "plan")
                         ? "Compare plans – from the official website"
-                        : shop.products.some((p) => p.kind === "brand")
-                          ? "Our brands – from the official website"
+                        : shop.products[0]?.category === "Latest news"
+                          ? "Latest news – from the official website"
+                          : shop.products[0]?.kind === "brand"
+                            ? "Our brands – from the official website"
+                            : shop.products[0]?.kind === "page"
+                              ? "Find out more – from the official website"
                           : "Picked for you – products from the official website"
                       : "Picked for you – products & offers from the shop"}
                   </option>
@@ -2291,7 +2303,13 @@ export function EmailBuilder({
             </Field>
             <ShopStrip
               shop={shop}
-              onSale={() => insertBlock(productBlock("offers"))}
+              onSale={() =>
+                insertBlock(
+                  shop?.feed?.kind === "website" && shop.products[0]?.category
+                    ? productBlock("category", { category: shop.products[0].category, count: shop.products[0].kind === "plan" ? 3 : 6 })
+                    : productBlock("offers"),
+                )
+              }
               onOffer={() => {
                 const o = shop?.offers.find((x) => x.source === "website") || shop?.offers[0];
                 if (o) insertBlock(offerBlock(o));

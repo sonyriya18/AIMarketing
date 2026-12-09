@@ -42,10 +42,10 @@ export function ProductPages({ studio, onSelect }: { studio: Studio; onSelect: (
   const site = shop.feed?.kind === "website";
   // From the official website: shown only when this data has visits on those plan or product pages.
   if (site && !r.rows.length) return null;
-  const noun = shop.products.every((p) => p.kind === "brand") ? "brand pages" : shop.products.some((p) => p.kind === "plan") ? "plans" : "products";
+  const noun = shop.products.every((p) => p.kind === "brand") ? "brand pages" : shop.products.every((p) => p.kind === "brand" || p.kind === "page") ? "website pages" : shop.products.some((p) => p.kind === "plan") ? "plans" : "products";
   return (
     <Panel
-      title={site && noun === "plans" ? "Plan pages" : site && noun === "brand pages" ? "Brand pages" : "Product pages"}
+      title={site && noun === "plans" ? "Plan pages" : site && noun === "brand pages" ? "Brand pages" : site && noun === "website pages" ? "Website pages" : "Product pages"}
       subtitle={
         site
           ? `Website page traffic joined to the ${shop.total.toLocaleString()} ${noun} published on the official website (read ${ago(shop.checkedAt)}).`
@@ -111,7 +111,7 @@ export function ProductPages({ studio, onSelect }: { studio: Studio; onSelect: (
                           </button>
                         </td>
                         <td>
-                          {p.kind === "brand" ? (
+                          {p.kind === "brand" || p.kind === "page" ? (
                             "–"
                           ) : p.plan ? (
                             priceText(p)
@@ -155,7 +155,7 @@ export function ProductAudiences({ brand, onUse }: { brand: string; onUse: (requ
       <h3 className="builder-h">
         <Users size={15} aria-hidden />{" "}
         {shop.feed?.kind === "website"
-          ? `Who gets which offer: audiences from the ${brand} website`
+          ? `Who gets which ${shop.products.some((p) => p.kind === "plan") || shop.offers.length ? "offer" : "content"}: audiences from the ${brand} website`
           : `Product-interest audiences from the ${brand} shop`}
       </h3>
       {shop.feed?.kind === "website" && (
@@ -176,7 +176,7 @@ export function ProductAudiences({ brand, onUse }: { brand: string; onUse: (requ
             <small>
               {a.id === "members"
                 ? "Member benefits, current members only"
-                : `${a.size.products} ${a.id.startsWith("plans:") ? (a.size.products === 1 ? "plan" : "plans") : a.id === "brands" ? (a.size.products === 1 ? "brand page" : "brand pages") : a.size.products === 1 ? "product" : "products"}`}
+                : `${a.size.products} ${a.id.startsWith("plans:") ? (a.size.products === 1 ? "plan" : "plans") : a.id === "brands" ? (a.size.products === 1 ? "brand page" : "brand pages") : a.id === "news" ? (a.size.products === 1 ? "article" : "articles") : a.id === "pages" ? (a.size.products === 1 ? "page" : "pages") : a.size.products === 1 ? "product" : "products"}`}
               {a.size.onSale ? ` · ${a.size.onSale} on sale` : ""}
             </small>
             <p className="muted">Activate: {a.activation}</p>
