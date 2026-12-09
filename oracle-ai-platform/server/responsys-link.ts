@@ -420,7 +420,10 @@ export function responsysProfile(brand: Brand, catalog?: Catalog | null) {
   if (brand.template) return undefined;
   // The shop feed: up to 12 in-stock products (biggest savings first) and up to 4 website offers.
   const shopProducts = catalog
-    ? [...pickProducts(catalog.products, "offers", { count: 6 }), ...pickProducts(catalog.products, "new", { count: 6 })]
+    ? [
+        ...pickProducts(catalog.products, "offers", { count: 6 }),
+        ...catalog.products.filter((p) => p.availability !== "out_of_stock" && p.url),
+      ]
         .filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i)
         .slice(0, 12)
         .map((p) => {

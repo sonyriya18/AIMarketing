@@ -242,6 +242,7 @@ export interface ProductPageRow {
   product: Product;
   page: string;
   key: string;
+  /** Page views, or sessions where the data has events only. */
   views: number;
   sessions: number | null;
   conversion: number | null;
@@ -258,6 +259,11 @@ export function productPages(
 ) {
   const byPath = new Map<string, Product>();
   for (const p of products) byPath.set(pagePath(p.url), p);
+  // One measure for every page: page views when every product page has them in the page report,
+  // otherwise sessions (data with website events only), so shares compare like with like.
+  const matched = pages.filter((e) => byPath.has(pagePath(e.label)) && pagePath(e.label) !== "/");
+  const measure: "views" | "sessions" = matched.length && matched.every((e) => (e.values.views || 0) > 0) ? "views" : "sessions";
+  const traffic = (v: Record<string, number | null>) => v[measure] || 0;
   const rows: Omit<ProductPageRow, "insight">[] = [];
   for (const e of pages) {
     const product = byPath.get(pagePath(e.label));
@@ -266,7 +272,7 @@ export function productPages(
       product,
       page: e.label,
       key: e.key,
-      views: e.values.views ?? 0,
+      views: traffic(e.values),
       sessions: e.values.sessions ?? null,
       conversion: e.values.conversion ?? null,
     });
@@ -287,10 +293,11 @@ export function productPages(
             ? "popular"
             : "steady",
   }));
-  const allViews = pages.reduce((t, e) => t + (e.values.views ?? 0), 0);
+  const allViews = pages.reduce((t, e) => t + traffic(e.values), 0);
   const productViews = rows.reduce((t, r) => t + r.views, 0);
   return {
     rows: out,
+    measure,
     pagesChecked: pages.length,
     productViews,
     share: allViews ? productViews / allViews : null,
@@ -308,6 +315,8 @@ export interface ProductAudience {
   size: { products: number; onSale: number };
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 /** Audience ideas from the catalogue: interest in a category, sale seekers, sold-out interest. */
 export function productAudiences(c: Pick<Catalog, "products" | "categories">, brand: string): ProductAudience[] {
   const out: ProductAudience[] = [];
@@ -320,8 +329,8 @@ export function productAudiences(c: Pick<Catalog, "products" | "categories">, br
       who: `Viewed ${cat.name} products in the last 30 days and did not buy`,
       request: `People who viewed ${cat.name} product pages in the last 30 days and did not purchase, with email consent`,
       activation: sale
-        ? `Email "Picked for you: ${cat.name}" with the ${Math.min(sale, 3)} biggest ${cat.name} savings`
-        : `Email "Picked for you: ${cat.name}" with ${Math.min(items.length, 3)} in-stock ${cat.name} products`,
+        ? `Email "Picked for you: ${cat.name}", leading with ${sale === 1 ? "the one item on sale" : `the ${Math.min(sale, 3)} biggest savings`}`
+        : `Email "Picked for you: ${cat.name}" with ${plural(Math.min(items.length, 3), "in-stock product")}`,
       size: { products: items.length, onSale: sale },
     });
   }
@@ -332,7 +341,7 @@ export function productAudiences(c: Pick<Catalog, "products" | "categories">, br
       name: "Deal seekers",
       who: "Opened or clicked a sale email in the last 90 days",
       request: "People who clicked a sale or offer email in the last 90 days, with email consent",
-      activation: `Email the ${Math.min(saleAll.length, 6)} biggest savings in the ${brand} shop`,
+      activation: `Email the ${Math.min(saleAll.length, 6)} biggest savings in the ${brand} shop, with the current website offer`,
       size: { products: saleAll.length, onSale: saleAll.length },
     });
   const sold = c.products.filter((p) => p.availability === "out_of_stock");
@@ -342,7 +351,7 @@ export function productAudiences(c: Pick<Catalog, "products" | "categories">, br
       name: "Waiting for stock",
       who: "Viewed a product that is now out of stock",
       request: "People who viewed a product page in the last 14 days and did not purchase, with email consent",
-      activation: `Back-in-stock alert, with in-stock alternatives from the same category meanwhile (${sold.length} products out of stock)`,
+      activation: `Back-in-stock alert, with in-stock alternatives from the same category meanwhile (${plural(sold.length, "product")} out of stock)`,
       size: { products: sold.length, onSale: 0 },
     });
   return out;

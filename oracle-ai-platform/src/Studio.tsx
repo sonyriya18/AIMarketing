@@ -285,14 +285,17 @@ export function EmailPreview({
   preheader,
   html,
   from,
+  ownContent = false,
 }: {
   subject: string;
   preheader?: string;
   html: string;
   from?: string;
+  /** Built in this platform (not imported): its images (product photos, logo) load by default. */
+  ownContent?: boolean;
 }) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop"),
-    [images, setImages] = useState(false);
+    [images, setImages] = useState(ownContent);
   const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data: ${images ? "https:" : ""}; font-src data:`;
   const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>body{margin:0;padding:12px;font-family:Arial,Helvetica,sans-serif}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`;
   return (
@@ -1480,7 +1483,7 @@ function ShopStrip({
       <div>
         <strong>{shop.total.toLocaleString()} products from the shop feed</strong>
         <small>
-          {sale} on sale · {shop.offers.length} current offer(s) · prices checked {ago(shop.checkedAt)}
+          {sale} on sale · {shop.offers.filter((o) => o.source === "website").length} website offer(s) · prices checked {ago(shop.checkedAt)}
           {shop.stale ? " – refresh on the Home page before sending" : ""}
         </small>
       </div>
@@ -2188,7 +2191,10 @@ export function EmailBuilder({
             <ShopStrip
               shop={shop}
               onSale={() => insertBlock(productBlock("offers"))}
-              onOffer={() => shop?.offers[0] && insertBlock(offerBlock(shop.offers[0]))}
+              onOffer={() => {
+                const o = shop?.offers.find((x) => x.source === "website") || shop?.offers[0];
+                if (o) insertBlock(offerBlock(o));
+              }}
             />
             <h3 className="builder-h">Content blocks</h3>
             {blocks.map((b, i) => (
@@ -2335,7 +2341,12 @@ export function EmailBuilder({
                     t === "products"
                       ? insertBlock(productBlock("offers"))
                       : t === "offer"
-                        ? shop?.offers[0] && insertBlock(offerBlock(shop.offers[0]))
+                        ? insertBlock(
+                            (() => {
+                              const o = shop?.offers.find((x) => x.source === "website") || shop?.offers[0];
+                              return o ? offerBlock(o) : null;
+                            })(),
+                          )
                         : setBlocks((bs) => [
                       ...bs,
                       {
@@ -2381,6 +2392,7 @@ export function EmailBuilder({
               preheader={proposal ? proposal.preheader : preheader}
               html={proposal ? emailHtml(proposal.blocks, brand, kit) : html}
               from={brand}
+              ownContent
             />
           </div>
         </div>

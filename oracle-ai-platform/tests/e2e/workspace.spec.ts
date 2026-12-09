@@ -298,6 +298,32 @@ test("Eloqua: upload → assess → analyze → compare → simulate → Ask AI 
   ).toBeVisible();
 });
 
+test("shop feed: upload products, see offers and add them to an Eloqua email", async () => {
+  const feed = `<?xml version="1.0"?><rss xmlns:g="http://base.google.com/ns/1.0"><channel>
+<item><g:id>T1</g:id><title>Trail Tent</title><link>https://shop.example.test/products/trail-tent</link><g:price>399.00 AUD</g:price><g:sale_price>299.00 AUD</g:sale_price><g:availability>in stock</g:availability><g:product_type>Tents</g:product_type></item>
+<item><g:id>B1</g:id><title>Alpine Boot</title><link>https://shop.example.test/products/alpine-boot</link><g:price>249.00 AUD</g:price><g:availability>out of stock</g:availability><g:product_type>Boots</g:product_type></item>
+<item><g:id>J1</g:id><title>Rain Jacket</title><link>https://shop.example.test/products/rain-jacket</link><g:price>180.00 AUD</g:price><g:availability>in stock</g:availability><g:product_type>Jackets</g:product_type></item>
+</channel></rss>`;
+  await page.getByRole("button", { name: "Company home" }).click();
+  const panel = page.getByRole("region", { name: "Products and offers" });
+  await panel
+    .getByLabel("Upload product file")
+    .setInputFiles({ name: "SYNTHETIC-feed.xml", mimeType: "application/xml", buffer: Buffer.from(feed) });
+  const kpis = page.getByTestId("catalog-kpis");
+  await expect(kpis).toContainText("3");
+  await expect(kpis).toContainText("on sale");
+  await expect(panel).toContainText("A$299");
+  // Eloqua: the "picked for you" starter adds the sale item (never the sold-out boot).
+  await openAppCard(page, "Oracle Eloqua");
+  await nav("Email Builder").click();
+  await page.getByLabel("Start from").selectOption({ value: "shop" });
+  await expect(page.getByTestId("shop-strip")).toContainText("3 products from the shop feed");
+  await expect(page.locator(".checks")).toContainText("product(s) with prices checked");
+  const picks = page.locator(".product-picks");
+  await expect(picks).toContainText("Trail Tent");
+  await expect(picks).not.toContainText("Alpine Boot");
+});
+
 test("Unity: readiness, overlap, audience draft, investigation and persistence", async () => {
   await openApp("Oracle Unity Customer Data Platform");
   await addSourceAndUpload("unity", "Unity production");

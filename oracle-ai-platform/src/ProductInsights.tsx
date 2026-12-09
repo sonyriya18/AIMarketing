@@ -22,7 +22,8 @@ const INSIGHT: Record<PageInsight, { label: string; tone: string; action: string
   steady: { label: "Steady", tone: "", action: "No action needed" },
 };
 
-const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 1000) / 10}%`);
+/** Values already in percent (e.g. 12.5 for 12.5%). */
+const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 10) / 10}%`);
 
 /** Infinity: the website's product pages joined to the shop catalogue. */
 export function ProductPages({ studio, onSelect }: { studio: Studio; onSelect: (key: string) => void }) {
@@ -59,15 +60,15 @@ export function ProductPages({ studio, onSelect }: { studio: Studio; onSelect: (
               </div>
               <div>
                 <strong>{r.productViews.toLocaleString()}</strong>
-                <span>product page views</span>
+                <span>{r.measure === "views" ? "product page views" : "sessions on product pages"}</span>
               </div>
               <div>
-                <strong>{pct(r.share)}</strong>
-                <span>of all page views</span>
+                <strong>{pct(r.share === null ? null : r.share * 100)}</strong>
+                <span>of all {r.measure === "views" ? "page views" : "page sessions"}</span>
               </div>
               <div className={r.soldOutViews ? "bad" : ""}>
                 <strong>{r.soldOutViews.toLocaleString()}</strong>
-                <span>views on sold-out products</span>
+                <span>{r.measure === "views" ? "views" : "sessions"} on sold-out products</span>
               </div>
             </div>
             <div className="table-wrap">
@@ -77,7 +78,7 @@ export function ProductPages({ studio, onSelect }: { studio: Studio; onSelect: (
                     <th>Product</th>
                     <th>Price</th>
                     <th>Stock</th>
-                    <th className="num">Page views</th>
+                    <th className="num">{r.measure === "views" ? "Page views" : "Sessions"}</th>
                     <th className="num">Conversion</th>
                     <th>What to do</th>
                   </tr>
@@ -148,7 +149,8 @@ export function ProductAudiences({ brand, onUse }: { brand: string; onUse: (requ
             <strong>{a.name}</strong>
             <p>{a.who}</p>
             <small>
-              {a.size.products} product(s){a.size.onSale ? ` · ${a.size.onSale} on sale` : ""}
+              {a.size.products} {a.size.products === 1 ? "product" : "products"}
+              {a.size.onSale ? ` · ${a.size.onSale} on sale` : ""}
             </small>
             <p className="muted">Activate: {a.activation}</p>
             <button type="button" className="chip" onClick={() => onUse(a.request)}>
