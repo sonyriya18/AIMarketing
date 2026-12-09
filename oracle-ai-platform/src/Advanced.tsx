@@ -20,6 +20,7 @@ import { api } from "./api";
 import { Button, ErrorBox, Field, Panel } from "./ui";
 import type { Report, Source, Flow } from "../shared/catalog";
 import { useClientBrand } from "./Brand";
+import { readProductBlock, shortDate } from "../shared/products";
 import {
   EmailPreview,
   FlowDiagram,
@@ -63,9 +64,11 @@ function useKit(): EmailKit {
 
 type StepType = "entry" | "email" | "wait" | "decision" | "exit";
 interface PBlock {
-  type: "heading" | "text" | "button";
+  type: "heading" | "text" | "button" | "products";
   text: string;
   url: string;
+  /** Plan or product cards copied from the official website. */
+  text2?: string;
 }
 interface PStep {
   id: string;
@@ -335,7 +338,7 @@ export function NurtureBuilder({
             subject: r.email.subject,
             preheader: r.email.preheader,
             blocks: r.email.blocks.filter((b: any) =>
-              ["heading", "text", "button"].includes(b.type),
+              ["heading", "text", "button", "products"].includes(b.type),
             ),
           },
           changes: r.changes,
@@ -692,7 +695,15 @@ export function NurtureBuilder({
                       onChange={(e) => setEmail({ preheader: e.target.value })}
                     />
                   </Field>
-                  {step.email.blocks.map((b, i) => (
+                  {step.email.blocks.map((b, i) =>
+                    b.type === "products" ? (
+                      <p className="notice" key={i} data-testid="program-plan-cards">
+                        Plan cards from the official website ({readProductBlock(b.text2)?.items.map((x) => x.title).join(", ")}): names,
+                        coverage and prices as published
+                        {readProductBlock(b.text2)?.checkedAt ? ` on ${shortDate(readProductBlock(b.text2)!.checkedAt)}` : ""}. They are not
+                        edited here; check them on the website before sending.
+                      </p>
+                    ) : (
                     <Field
                       key={i}
                       label={
@@ -728,7 +739,8 @@ export function NurtureBuilder({
                         />
                       )}
                     </Field>
-                  ))}
+                    ),
+                  )}
                   <div className="ai-line">
                     <input
                       aria-label="Ask AI to change this email"

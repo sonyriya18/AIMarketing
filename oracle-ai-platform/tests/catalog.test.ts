@@ -133,7 +133,7 @@ describe("products in emails and insights", () => {
 });
 
 describe("shop feed switch", () => {
-  it("is off by default; while off no catalogue is loaded and the routes answer 404", async () => {
+  it("is off by default; while off only the catalogue read from the official website is used", async () => {
     const { config } = await import("../server/config");
     const { registerCatalog, loadCatalog, shopFeedEnabled } = await import("../server/routes-catalog");
     const express = (await import("express")).default;
@@ -143,11 +143,15 @@ describe("shop feed switch", () => {
     const router = express.Router();
     registerCatalog(router, null as any, config(base));
     expect(shopFeedEnabled()).toBe(false);
-    const c = await loadCatalog(null as any, "any-workspace");
-    expect(c.products).toEqual([]);
-    expect(c.offers).toEqual([]);
+    const dbWith = (data: unknown) => ({ tenant: (_w: string, fn: any) => fn({ query: async () => ({ rows: data ? [{ data }] : [] }) }) }) as any;
+    const upload = { feed: { kind: "csv", fileName: "p.csv" }, products: [{ id: "1", title: "T", url: "https://a.example/p", availability: "in_stock" }], offers: [], checkedAt: null, skipped: 0, categories: [] };
+    // An earlier upload stays stored but unused.
+    expect((await loadCatalog(dbWith(upload), "w")).products).toEqual([]);
+    expect((await loadCatalog(dbWith(null), "w")).offers).toEqual([]);
+    const site = { ...upload, feed: { kind: "website", url: "https://a.example" } };
+    expect((await loadCatalog(dbWith(site), "w")).products).toHaveLength(1);
     const app = express().use("/api", router);
-    const res = await (await import("supertest")).default(app).get("/api/catalog");
+    const res = await (await import("supertest")).default(app).post("/api/catalog/connect").send({});
     expect(res.status).toBe(404);
   });
 });

@@ -215,6 +215,8 @@ Main tabs: Summary · AI Simulator · **Analyze Campaign / Nurture** · **Compar
 | **Blocks** (heading, text, bullet list, columns, button, image, divider) | Same building idea as Eloqua's own editor, so it's familiar |
 | **Refine with AI** (for example "make the tone friendlier") | AI polishes wording; **links stay, and no new numbers can be added** |
 | **Checks panel** | Checks subject length, preview text, a clear call-to-action button, secure links and images, and image alternative text |
+| **Cards from the official website** ("Compare plans", "Our brands") | The plans, products or brands the client's website publishes, with prices exactly as published and the date they were read |
+| **Member benefit warning** | A benefit for existing members (e.g. Amil's Desconto Farmácia) must never go to prospects; the Checks panel says so |
 | **Nothing is sent** | Drafts only, approved by another person |
 
 **What to say:**
@@ -222,6 +224,9 @@ Main tabs: Summary · AI Simulator · **Analyze Campaign / Nurture** · **Compar
 
 **Example:**
 > "For Amil Dental, I ask: *Make the subject line warmer for HR managers.* The AI rewrites the line. If it tried to add '50% off', the system would block it, because 50% isn't in our email or our sources."
+
+**Example (website cards):**
+> "Start from 'Compare plans – from the official website'. For Amil Dental you get three plan cards: Dental Bronze Doc PF a partir de R$42,42 por mês/vida, Prata Clareia PF R$75,65 and Ouro Orto PF R$111,77, each with 'Encontre seu dentista' to the official plan page. For Endeavour Group you get brand cards (ALH, BWS, Dan Murphy's…) with no prices, because of alcohol marketing rules."
 
 ### 6b. Nurture Program Builder
 **What it is:** design a multi-step Eloqua program: entry → email → wait → decision ("opened?" / "clicked?") → next email. The emails use the client's brand. You see **projected contacts at each step**, based on **measured rates** from the data.
@@ -235,6 +240,8 @@ Main tabs: Summary · AI Simulator · **Analyze Campaign / Nurture** · **Compar
 
 **Example:**
 > "Amil Dental: 5,000 HR contacts enter. Email 1 is the plan overview. We wait 3 days. People who clicked get Email 2, a cost calculator. People who didn't get a shorter reminder. The flow shows each branch's expected size."
+
+**Compare plans step:** when the website publishes plans, the template adds a "Compare plans" email two days after the first email, with the first listing's plan cards. *Why:* a prospect who has read the overview is ready to compare real plans and prices.
 
 ### 6c. Eloqua AI Simulator: the pipeline chain
 **Inputs:** delivered emails (measured) and baseline click rate (measured). Then your assumptions: new click rate, click → form rate, form → opportunity rate, win rate, average deal value.
@@ -261,6 +268,8 @@ Main tabs: Summary · AI Simulator · **Analyze Data / Audience** · **Compare A
 **Why:** marketers think in sentences ("lapsed wine buyers in Sydney"), not in database fields.
 **Example:**
 > "*Members who bought red wine in the last 90 days but haven't opened an email in 30 days.* The AI maps that to the fields this Unity instance actually has and shows the count."
+
+**Who gets which offer:** audience ideas from the client's website. *Example:* Amil Dental: "Plan prospects: Para você, CPF" get the 3 personal plan cards, "Plan prospects: Para sua empresa, CNPJ" get the 5 business plan cards, and "Current members" get the member benefits. *Why:* the right offer to the right people; member benefits never go to prospects.
 
 ### 7b. Activation plan: "Who can really be reached?"
 **What it shows:** people reachable by **email**, by **SMS**, on **any channel**, the **recommended channel**, and **why people can't be reached**: no contact field, consent denied, consent expired, no consent record, missing fields. Also destinations, identity and data quality, and countries.
@@ -324,7 +333,7 @@ How visitors move between pages, and the pages with the highest bounce rate (amo
 Tabs: **Summary · AI Simulator · Analyze Campaign · Compare Campaigns · Ask AI**
 
 ### 9a. Summary (executive briefing)
-Account-level performance and an AI summary of what's working and what isn't.
+Account-level performance and an AI summary of what's working and what isn't. It also shows **"Send relevant offers to the right audience"**: how many plan cards the website publishes and in which listings (for Amil Dental: 8, in "Para você, CPF" and "Para sua empresa, CNPJ"), and which benefits are for members only.
 
 ### 9b. AI Simulator: a full campaign planner in 7 steps
 | Step | What it does | Why |
@@ -340,7 +349,7 @@ Account-level performance and an AI summary of what's working and what isn't.
 
 ### 9c. Campaign builder (after "Create campaign")
 - Email fields in the client's brand (Endeavour Group, Amil Dental or any other account).
-- **Website offer (Welcome and Re-engagement campaigns):** include an offer published on the client's website, in its original words, after ticking that the terms were checked. Choices: no offer, **Website plan cards (N)**, **All eligible website offers (N)**, or one offer. *Example:* for Amil Dental, "Website plan cards (3)" puts Dental Bronze Doc PF (a partir de R$42,42 por mês/vida), Prata Clareia PF (R$75,65) and Ouro Orto PF (R$111,77) as cards in the email, each with an "Encontre seu dentista" button to the official plan page. Member-only offers (Invisalign, Desconto Farmácia) are greyed out for inactive prospects. *Why:* real, current plans and prices from the client's own website, never invented.
+- **Website offer (Welcome, Re-engagement, Revenue, Win-back, Engagement, Cart and Retention campaigns; Retention gets member benefits only):** include an offer published on the client's website, in its original words, after ticking that the terms were checked. Choices: no offer, **Website plan cards** for each listing on the website (for Amil Dental: "Para você, CPF (3)" and "Para sua empresa, CNPJ (5)"), **All eligible website offers (N)**, or one offer, each shown with its price. Business plans show the price per person and per group size (e.g. "2 a 29 pessoas: R$26,90"). *Example:* for Amil Dental, "Website plan cards: Para você, CPF (3)" puts Dental Bronze Doc PF (a partir de R$42,42 por mês/vida), Prata Clareia PF (R$75,65) and Ouro Orto PF (R$111,77) as cards in the email, each with an "Encontre seu dentista" button to the official plan page. Member-only offers (Invisalign, Desconto Farmácia) are greyed out for inactive prospects. *Why:* real, current plans and prices from the client's own website, never invented.
 - **Copy RPL / Download .htm:** RPL is Responsys's own personalisation language, so the output is **Responsys-ready**.
 
 **What to say:**

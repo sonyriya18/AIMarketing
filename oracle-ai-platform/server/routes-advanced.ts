@@ -24,11 +24,13 @@ import {
   projectProgram,
   stageEvidence,
   validateProgram,
+  withComparePlans,
   type GoalId,
   type Program,
 } from "./advanced";
 import { discoverFields, validateDefinition } from "./modules/unity";
 import type { Brand } from "../shared/clients";
+import { loadCatalog } from "./routes-catalog";
 
 const goal = z.enum(Object.keys(GOALS) as [GoalId, ...GoalId[]]);
 
@@ -201,6 +203,8 @@ export function registerAdvanced(
             ? "AI is not configured: showing the client template. Add your OpenAI key with 1-SETUP.cmd."
             : "",
         };
+      // Plans published on the official website: add a "compare plans" email.
+      built.program = withComparePlans(built.program, await loadCatalog(db, s.workspaceId).catch(() => null), v.goal, brand);
       const size = v.audienceSize || bm.contacts || 1000;
       res.json({
         ...built,

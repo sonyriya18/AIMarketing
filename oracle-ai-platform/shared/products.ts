@@ -19,6 +19,25 @@ export interface Product {
   availability: Availability;
   brand?: string;
   category?: string;
+  /** What the card shows: a product with a price, a plan (price per month etc.) or a brand/page. */
+  kind?: "product" | "plan" | "brand";
+  /** Plan details exactly as the website prints them (labels in its own language). */
+  plan?: PlanInfo;
+}
+
+/** A plan card as published on the official website. */
+export interface PlanInfo {
+  /** The website's listing, e.g. "Para você, CPF" or "Para sua empresa, CNPJ". */
+  group: string;
+  coverage: string;
+  features: string[];
+  procedures: string;
+  priceFrom: string;
+  /** The published price text, e.g. "R$42,42". */
+  price: string;
+  pricePer: string;
+  payments: string[];
+  button: string;
 }
 
 export interface Offer {
@@ -30,9 +49,11 @@ export interface Offer {
   source: "website" | "feed";
   productId?: string;
   checkedAt: string;
+  /** "members": a benefit for current customers only (never sent to prospects). */
+  audience?: "members" | "all";
 }
 
-export type FeedKind = "merchant" | "shopify" | "csv" | "json";
+export type FeedKind = "merchant" | "shopify" | "csv" | "json" | "website";
 
 export interface Catalog {
   feed: { kind: FeedKind; url?: string; fileName?: string } | null;
@@ -62,16 +83,17 @@ export function money(v: number | undefined, currency?: string) {
   return `${SYMBOL[c] || (c ? c + " " : "")}${n}`;
 }
 
-export function onSale(p: Product) {
+export function onSale(p: Pick<Product, "price" | "salePrice">) {
   return p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price;
 }
 
-export function discountPct(p: Product) {
+export function discountPct(p: Pick<Product, "price" | "salePrice">) {
   return onSale(p) ? Math.round((1 - p.salePrice! / p.price!) * 100) : 0;
 }
 
-/** "A$79 (was A$99)" or "A$99". */
-export function priceText(p: Product) {
+/** "A$79 (was A$99)" or "A$99"; for a plan "a partir de R$42,42 por mês/vida". */
+export function priceText(p: Pick<Product, "price" | "salePrice" | "currency" | "plan">) {
+  if (p.plan?.price) return [p.plan.priceFrom, p.plan.price, p.plan.pricePer].filter(Boolean).join(" ");
   if (onSale(p)) return `${money(p.salePrice, p.currency)} (was ${money(p.price, p.currency)})`;
   return money(p.price, p.currency);
 }
@@ -111,6 +133,9 @@ export interface ProductSnap {
   salePrice?: number;
   currency?: string;
   category?: string;
+  kind?: Product["kind"];
+  description?: string;
+  plan?: PlanInfo;
 }
 
 export interface ProductBlockData {
@@ -124,6 +149,7 @@ export interface OfferStamp {
   id: string;
   checkedAt: string;
   source: Offer["source"];
+  audience?: "members";
 }
 
 export const PICK_LABEL: Record<PickGoal, string> = {
@@ -146,7 +172,29 @@ export function snap(p: Product): ProductSnap {
     ...(p.salePrice !== undefined ? { salePrice: p.salePrice } : {}),
     ...(p.currency ? { currency: p.currency } : {}),
     ...(p.category ? { category: p.category } : {}),
+    ...(p.kind && p.kind !== "product" ? { kind: p.kind } : {}),
+    ...(p.kind === "brand" && p.description ? { description: p.description.slice(0, 300) } : {}),
+    ...(p.plan ? { plan: p.plan } : {}),
   };
+}
+
+const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
+/** A plan read back from saved content: text only, limited sizes. */
+export function readPlan(v: any): PlanInfo | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const list = (x: unknown, n: number, max: number) => (Array.isArray(x) ? x.map((y) => txt(y, max)).filter(Boolean).slice(0, n) : []);
+  const plan: PlanInfo = {
+    group: txt(v.group, 80),
+    coverage: txt(v.coverage, 300),
+    features: list(v.features, 8, 160),
+    procedures: txt(v.procedures, 160),
+    priceFrom: txt(v.priceFrom, 60),
+    price: txt(v.price, 40),
+    pricePer: txt(v.pricePer, 60),
+    payments: list(v.payments, 4, 160),
+    button: txt(v.button, 60),
+  };
+  return plan.price || plan.coverage || plan.features.length ? plan : undefined;
 }
 
 export function writeProductBlock(d: ProductBlockData) {
@@ -171,6 +219,9 @@ export function readProductBlock(s: string | undefined): ProductBlockData | null
         ...(num(x.salePrice) !== undefined ? { salePrice: num(x.salePrice) } : {}),
         ...(typeof x.currency === "string" ? { currency: x.currency.slice(0, 3).toUpperCase() } : {}),
         ...(typeof x.category === "string" ? { category: x.category.slice(0, 80) } : {}),
+        ...(x.kind === "plan" || x.kind === "brand" ? { kind: x.kind } : {}),
+        ...(x.kind === "brand" && txt(x.description, 300) ? { description: txt(x.description, 300) } : {}),
+        ...(x.kind === "plan" && readPlan(x.plan) ? { plan: readPlan(x.plan) } : {}),
       }));
     const goal: PickGoal = ["offers", "new", "category", "manual"].includes(d.goal) ? d.goal : "manual";
     return {
@@ -189,7 +240,7 @@ export function readOfferStamp(s: string | undefined): OfferStamp | null {
   try {
     const d = JSON.parse(s);
     return d && typeof d.checkedAt === "string"
-      ? { id: String(d.id || ""), checkedAt: d.checkedAt, source: d.source === "feed" ? "feed" : "website" }
+      ? { id: String(d.id || ""), checkedAt: d.checkedAt, source: d.source === "feed" ? "feed" : "website", ...(d.audience === "members" ? { audience: "members" as const } : {}) }
       : null;
   } catch {
     return null;
@@ -217,7 +268,7 @@ export function blockDrift(block: ProductBlockData, current: Product[]) {
     const p = byId.get(it.id);
     if (!p) gone.push(it.title);
     else if (p.availability === "out_of_stock") soldOut.push(it.title);
-    else if (p.price !== it.price || p.salePrice !== it.salePrice) repriced.push(it.title);
+    else if (p.price !== it.price || p.salePrice !== it.salePrice || (p.plan?.price || "") !== (it.plan?.price || "")) repriced.push(it.title);
   }
   return { gone, soldOut, repriced };
 }
@@ -317,11 +368,50 @@ export interface ProductAudience {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** Audience ideas from the catalogue: interest in a category, sale seekers, sold-out interest. */
-export function productAudiences(c: Pick<Catalog, "products" | "categories">, brand: string): ProductAudience[] {
+/**
+ * Audience ideas from the catalogue. Website plans: prospects per plan listing get the plan cards,
+ * and current members get the member-only benefits (never the other way round). Brand pages: people
+ * who explored a brand. Shop products: category interest, sale seekers, sold-out interest.
+ */
+export function productAudiences(c: Pick<Catalog, "products" | "categories"> & Partial<Pick<Catalog, "offers">>, brand: string): ProductAudience[] {
   const out: ProductAudience[] = [];
-  for (const cat of c.categories.slice(0, 4)) {
-    const items = c.products.filter((p) => p.category === cat.name);
+  const plans = c.products.filter((p) => p.kind === "plan" && p.plan);
+  const groups = [...new Set(plans.map((p) => p.plan!.group || "Plans"))];
+  for (const g of groups.slice(0, 3)) {
+    const items = plans.filter((p) => (p.plan!.group || "Plans") === g);
+    const from = items[0]!.plan!;
+    out.push({
+      id: "plans:" + g,
+      name: groups.length > 1 ? `Plan prospects: ${g}` : "Plan prospects",
+      who: `Viewed ${brand} plan pages${groups.length > 1 ? ` (${g})` : ""} in the last 30 days and are not customers yet`,
+      request: `People who viewed plan pages${groups.length > 1 ? ` for ${g}` : ""} in the last 30 days, are not current customers, with email consent`,
+      activation: `Email the ${plural(Math.min(items.length, 6), "plan card")} published on the website (${[from.priceFrom, from.price, from.pricePer].filter(Boolean).join(" ")} for ${items[0]!.title}), each linking to its plan page`,
+      size: { products: items.length, onSale: 0 },
+    });
+  }
+  const members = (c.offers || []).filter((o) => o.audience === "members");
+  if (members.length)
+    out.push({
+      id: "members",
+      name: "Current members",
+      who: "Current customers with an active plan",
+      request: "Current customers with an active plan, with email consent",
+      activation: `Email the member benefits published on the website (${members.slice(0, 3).map((o) => o.title).join(", ")}); never send these to prospects`,
+      size: { products: 0, onSale: 0 },
+    });
+  const brands = c.products.filter((p) => p.kind === "brand");
+  if (brands.length)
+    out.push({
+      id: "brands",
+      name: "Brand explorers",
+      who: `Visited a brand page on the ${brand} website in the last 30 days`,
+      request: "People who viewed a brand page on the website in the last 30 days, with email consent",
+      activation: `Email the ${plural(Math.min(brands.length, 6), "brand card")} from the website (${brands.slice(0, 3).map((p) => p.title).join(", ")}), each linking to its brand page; follow the client's marketing rules`,
+      size: { products: brands.length, onSale: 0 },
+    });
+  const shopItems = c.products.filter((p) => !p.kind || p.kind === "product");
+  for (const cat of c.categories.filter((x) => shopItems.some((p) => p.category === x.name)).slice(0, 4)) {
+    const items = shopItems.filter((p) => p.category === cat.name);
     const sale = items.filter(onSale).length;
     out.push({
       id: "cat:" + cat.name,
@@ -334,7 +424,7 @@ export function productAudiences(c: Pick<Catalog, "products" | "categories">, br
       size: { products: items.length, onSale: sale },
     });
   }
-  const saleAll = c.products.filter(onSale);
+  const saleAll = shopItems.filter(onSale);
   if (saleAll.length)
     out.push({
       id: "sale",
@@ -344,7 +434,7 @@ export function productAudiences(c: Pick<Catalog, "products" | "categories">, br
       activation: `Email the ${Math.min(saleAll.length, 6)} biggest savings in the ${brand} shop, with the current website offer`,
       size: { products: saleAll.length, onSale: saleAll.length },
     });
-  const sold = c.products.filter((p) => p.availability === "out_of_stock");
+  const sold = shopItems.filter((p) => p.availability === "out_of_stock");
   if (sold.length)
     out.push({
       id: "soldout",
@@ -383,6 +473,15 @@ export function catalogDocument(c: Catalog, brand = "The company") {
   if (!c.products?.length && !c.offers?.length) return null;
   const sale = c.products.filter(onSale).sort((a, b) => discountPct(b) - discountPct(a));
   const sold = c.products.filter((p) => p.availability === "out_of_stock").length;
+  if (c.feed?.kind === "website") {
+    const lines = [
+      `${brand} official website (checked ${c.checkedAt || "unknown"}): ${c.products.length} published ${c.products.every((p) => p.kind === "brand") ? "brands" : c.products.some((p) => p.kind === "plan") ? "plans" : "products"}.`,
+      ...c.products.slice(0, 12).map((p) => `${p.kind === "brand" ? "Brand" : p.kind === "plan" ? `Plan (${p.plan?.group || p.category || "plans"})` : "Product"}: ${p.title}${priceText(p) ? ` – ${priceText(p)}` : ""}${p.plan?.coverage ? ` – ${p.plan.coverage}` : ""} (${p.url})`),
+      ...c.offers.slice(0, 6).map((o) => `${o.audience === "members" ? "Member benefit (current customers only)" : "Offer"} "${o.title}": ${o.text} (${o.url})`),
+      "Prices, plans and offers may only be quoted exactly as listed here, with the date they were checked. Member benefits must never be offered to prospects.",
+    ];
+    return { id: "website-catalogue", title: `${brand}: plans, products and offers from the official website`, content: lines.join("\n").slice(0, 4000) };
+  }
   const lines = [
     `${brand} online shop: ${c.products.length} products in ${c.categories.length} categories, ${sale.length} on sale, ${sold} out of stock (checked ${c.checkedAt || "unknown"}).`,
     c.categories.length ? `Largest categories: ${c.categories.slice(0, 8).map((x) => `${x.name} (${x.count})`).join(", ")}.` : "",

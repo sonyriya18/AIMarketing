@@ -313,7 +313,9 @@ export async function prepareResponsys(
   const list: { id: string; name: string; brand?: Record<string, any> }[] = Array.isArray(accounts.data)
     ? accounts.data
     : [];
-  const profile = responsysProfile(brand, await loadCatalog(db, who.workspaceId).catch(() => null));
+  // Responsys reads plans from the website itself (AI Simulator step 5), so only a shop feed is passed on.
+  const shop = await loadCatalog(db, who.workspaceId).catch(() => null);
+  const profile = responsysProfile(brand, shop?.feed?.kind === "website" ? null : shop);
   const wanted = (
     brand.responsysAccount ||
     brand.displayName ||

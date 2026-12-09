@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { WebsiteOffer } from '../../../shared/business/offers';
+import { commercePlans, planListings, plansUrl } from '../../../shared/business/commerce-plans';
+export { plansUrl };
 
 const clean = (value: string) => value.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[^]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const promotion = /\b(oferta|desconto|promoção|promocao|discount|offer|cashback|grátis|gratis|free)\b|condições exclusivas/i;
@@ -43,86 +45,72 @@ export function websiteOffers(raw: string, sourceUrl: string, landingUrl: string
   return found.slice(0, 8);
 }
 
-type PlanListing = { collectionId: string; labels: { button: string; priceFrom: string; pricePer: string; card: string; boletoMonthly: string; boletoAnnual: string }; currency: { symbol: string; locale: string } };
-
-/**
- * Find the plan listing on an Oracle Commerce home page: the visible product-collection widget
- * (the consumer one first) and the labels its own template prints next to each plan.
- */
-export function planListing(raw: string): PlanListing | null {
-  let page: unknown;
-  try { page = JSON.parse(raw); } catch { return null; }
-  const widgets: Record<string, unknown>[] = [];
-  let currency = { symbol: '', locale: '' };
-  const visit = (value: unknown, depth = 0) => {
-    if (!value || typeof value !== 'object' || depth > 14) return;
-    const node = value as Record<string, unknown>;
-    if (typeof node.collectionId === 'string' && typeof node.templateSrc === 'string' && node.hidden !== true && node.isPreview !== true) widgets.push(node);
-    const group = node.defaultPriceListGroup as Record<string, unknown> | undefined;
-    const cur = group && typeof group === 'object' ? group.currency as Record<string, unknown> | undefined : undefined;
-    if (!currency.symbol && cur && typeof cur.symbol === 'string') currency = { symbol: cur.symbol.slice(0, 5), locale: typeof group!.locale === 'string' ? group!.locale : '' };
-    if (!currency.locale && typeof node.locale === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(node.locale)) currency.locale = node.locale;
-    for (const item of Object.values(node)) if (typeof item === 'object') visit(item, depth + 1);
-  };
-  visit(page);
-  const plans = widgets.filter((w) => /^[\w-]{1,80}$/.test(w.collectionId as string) && /x_precoNormativa|minimum\.card/.test(w.templateSrc as string));
-  // The consumer listing is the one shown first ("Para você"); otherwise the first plan listing.
-  const widget = plans.find((w) => /cpfProducts\(\)\s*==\s*true/.test(w.templateSrc as string)) ?? plans[0];
-  if (!widget || !currency.symbol) return null;
-  const t = (widget.templateSrc as string).replace(/<svg\b[\s\S]*?<\/svg>/gi, '').replace(/<!--(?!\s*\/?ko)[\s\S]*?-->/g, '');
-  const pick = (re: RegExp, fallback: string) => clean(t.match(re)?.[1] ?? '').slice(0, 60) || fallback;
-  return {
-    collectionId: widget.collectionId as string,
-    currency: { symbol: currency.symbol, locale: currency.locale.replace('_', '-') || 'en-US' },
-    labels: {
-      button: pick(/class="credenciada"[\s\S]*?<span>([^<]{2,60})<\/span>/i, 'View plan'),
-      priceFrom: pick(/<p>\s*(a partir de|from)\s*:?\s*<\/p>/i, 'From'),
-      pricePer: pick(/minimum\.card\s*\/\s*12[\s\S]*?<span class="text">([^<]{2,40})<\/span>/i, 'per month'),
-      card: pick(/class="card"[\s\S]*?<span>([^<]{2,60})<\/span>/i, ''),
-      boletoMonthly: pick(/boletocarencia\s*\/\s*12[\s\S]*?<\/bold>\s*([^<]{2,60}<p>[^<]{2,60})<\/p>/i, ''),
-      boletoAnnual: pick(/price:\s*minimum\.boleto\s*,[\s\S]*?<\/bold>\s*([^<]{2,60})<\/span>/i, ''),
-    },
-  };
-}
-
-/**
- * Turn the products of a plan listing into plan-card offers. Names, coverage lines and prices are
- * copied as published; the price is the lowest published card price per month, as the site shows it.
- */
+/** Plan cards from one storefront plan listing, as offers (names, coverage and prices as published). */
 export function planOffers(raw: string, listing: PlanListing, sourceUrl: string, landingUrl: string, checkedAt: string): WebsiteOffer[] {
-  let items: unknown;
-  try { items = (JSON.parse(raw) as { items?: unknown }).items; } catch { return []; }
-  if (!Array.isArray(items)) return [];
-  const origin = new URL(landingUrl).origin;
-  const money = (value: number) => `${listing.currency.symbol}${value.toLocaleString(listing.currency.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const found: WebsiteOffer[] = [];
-  for (const item of items.slice(0, 12) as Record<string, unknown>[]) {
-    if (!item || item.active === false || typeof item.route !== 'string' || typeof item.x_precoNormativa !== 'string') continue;
-    const name = clean(String(item.x_nameHomeB2C || item.displayName || '')).slice(0, 180);
-    let url: URL;
-    try { url = new URL(item.route, origin); if (url.origin !== origin) continue; } catch { continue; }
-    let table: { ranges?: { min?: number; max?: number; prices?: Record<string, number> }[]; minimum?: Record<string, number> };
-    try { table = JSON.parse(item.x_precoNormativa); } catch { continue; }
-    const min = table.minimum ?? {};
-    const valid = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1_000_000;
-    if (!name || !valid(min.card)) continue;
-    const html = typeof item.x_homeDescription === 'string' ? item.x_homeDescription.slice(0, 4000) : '';
-    const coverage = clean(html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? '').slice(0, 200);
-    const features = [...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((m) => clean(m[1]!).slice(0, 160)).filter(Boolean).slice(0, 8);
-    const procedures = clean(html.replace(/<p\b[\s\S]*?<\/p>|<ul\b[\s\S]*?<\/ul>/gi, ' ')).slice(0, 80);
-    const range = (table.ranges ?? []).find((r) => r?.prices?.card === min.card);
-    const band = range && Number.isInteger(range.min) && Number.isInteger(range.max) ? `${range.min}–${range.max}` : '';
-    const price = money(min.card / 12);
-    const { labels } = listing;
-    const payments = [
-      labels.card,
-      labels.boletoMonthly && valid(min.boletocarencia) ? `${money(min.boletocarencia / 12)} ${labels.boletoMonthly}` : '',
-      labels.boletoAnnual && valid(min.boleto) ? `${money(min.boleto)} ${labels.boletoAnnual}` : '',
-    ].filter(Boolean);
-    const plan = { coverage, features, procedures, priceFrom: labels.priceFrom, price, pricePer: labels.pricePer, payments, button: labels.button, band };
-    const text = [coverage, features.join(' · '), procedures, `${labels.priceFrom} ${price} ${labels.pricePer}`].filter(Boolean).join(' · ').slice(0, 1200);
-    const id = createHash('sha256').update(`${url.href}:${name}:${price}`).digest('hex').slice(0, 24);
-    if (!found.some((offer) => offer.id === id)) found.push({ id, title: name, text, sourceUrl, landingUrl: url.href, checkedAt, audience: 'unspecified', plan });
-  }
-  return found.slice(0, 6);
+  return commercePlans(raw, listing, landingUrl).map((p) => ({
+    id: createHash('sha256').update(`${p.url}:${p.name}:${p.price}`).digest('hex').slice(0, 24),
+    title: p.name,
+    text: [p.coverage, p.features.join(' · '), p.procedures, [p.priceFrom, p.price, p.pricePer].filter(Boolean).join(' ')].filter(Boolean).join(' · ').slice(0, 1200),
+    sourceUrl, landingUrl: p.url, checkedAt, audience: 'unspecified' as const,
+    plan: { coverage: p.coverage, features: p.features, procedures: p.procedures, priceFrom: p.priceFrom, price: p.price, pricePer: p.pricePer, payments: p.payments, button: p.button, band: p.band, group: p.group },
+  }));
 }
+
+const money = (value: number, currency: string, locale: string) => {
+  try { return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value); } catch { return `${currency} ${value.toFixed(2)}`; }
+};
+const lang = (html: string) => html.match(/<html\b[^>]*\blang=["']([a-z]{2}(?:-[A-Za-z]{2})?)["']/i)?.[1] ?? 'en';
+
+/**
+ * Products a website publishes as structured data (schema.org Product with a price) or, for a
+ * Shopify store, in its public product list. Names, links and prices are copied as listed.
+ */
+export function productOffers(html: string, pageUrl: string, checkedAt: string, shopifyJson?: string): WebsiteOffer[] {
+  const origin = new URL(pageUrl).origin;
+  const found: WebsiteOffer[] = [];
+  const add = (name: string, link: string, price: number | undefined, currency: string, category: string, sale?: number) => {
+    name = clean(name).slice(0, 180);
+    let url: URL;
+    try { url = new URL(link, origin); if (url.origin !== origin || url.protocol !== 'https:') return; } catch { return; }
+    if (!name || price === undefined || !Number.isFinite(price) || price <= 0 || !/^[A-Z]{3}$/.test(currency)) return;
+    const shown = money(sale !== undefined && sale < price ? sale : price, currency, lang(html));
+    const payments = sale !== undefined && sale < price ? [`Was ${money(price, currency, lang(html))}`] : [];
+    const id = createHash('sha256').update(`${url.href}:${name}:${shown}`).digest('hex').slice(0, 24);
+    if (found.some((o) => o.id === id) || found.length >= 6) return;
+    found.push({ id, title: name, text: `${category ? `${clean(category).slice(0, 80)} · ` : ''}${shown}`, sourceUrl: pageUrl, landingUrl: url.href, checkedAt, audience: 'unspecified',
+      plan: { coverage: clean(category).slice(0, 200), features: [], procedures: '', priceFrom: '', price: shown, pricePer: '', payments, button: 'View product', band: '', group: 'Products' } });
+  };
+  for (const m of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data: unknown;
+    try { data = JSON.parse(m[1]!); } catch { continue; }
+    const visit = (v: unknown, depth = 0) => {
+      if (!v || typeof v !== 'object' || depth > 6) return;
+      if (Array.isArray(v)) { v.forEach((x) => visit(x, depth + 1)); return; }
+      const o = v as Record<string, unknown>;
+      const type = ([] as unknown[]).concat(o['@type']);
+      if (type.includes('Product') && typeof o.name === 'string') {
+        const offer = ([] as unknown[]).concat(o.offers ?? [])[0] as Record<string, unknown> | undefined;
+        const price = Number(offer?.price ?? offer?.lowPrice);
+        add(o.name, String(o.url || offer?.url || ''), Number.isFinite(price) ? price : undefined, String(offer?.priceCurrency || ''), typeof o.category === 'string' ? o.category : '');
+      }
+      for (const key of ['@graph', 'itemListElement', 'item', 'mainEntity']) if (o[key]) visit(o[key], depth + 1);
+    };
+    visit(data);
+  }
+  if (shopifyJson && found.length < 6) {
+    const currency = html.match(/Shopify\.currency\s*=\s*\{[^}]*"active"\s*:\s*"([A-Z]{3})"/)?.[1] ?? '';
+    try {
+      const products = (JSON.parse(shopifyJson) as { products?: Record<string, unknown>[] }).products ?? [];
+      for (const p of products.slice(0, 30)) {
+        const v = (p.variants as Record<string, unknown>[] | undefined)?.find((x) => x.available !== false);
+        if (!v || typeof p.handle !== 'string' || !/^[\w-]+$/.test(p.handle)) continue;
+        const price = Number(v.price), was = Number(v.compare_at_price);
+        add(String(p.title || ''), `/products/${p.handle}`, Number.isFinite(was) && was > price ? was : price, currency, String(p.product_type || ''), Number.isFinite(was) && was > price ? price : undefined);
+      }
+    } catch { /* Not a public product list. */ }
+  }
+  return found;
+}
+
+export { planListings };
+type PlanListing = import('../../../shared/business/commerce-plans').PlanListing;

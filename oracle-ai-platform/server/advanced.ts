@@ -16,6 +16,7 @@ import { consentState, masterProfiles } from "./studio";
 import { matchingMasters, type Definition } from "./modules/unity";
 import { callModel, parseJson, type Document } from "./ai";
 import type { Config } from "./config";
+import { readProductBlock, writeProductBlock, type Catalog } from "../shared/products";
 
 const text = (v: unknown) => String(v ?? "");
 const present = (v: unknown) =>
@@ -184,7 +185,8 @@ export type StepType = "entry" | "email" | "wait" | "decision" | "exit";
 export interface ProgramEmail {
   subject: string;
   preheader: string;
-  blocks: { type: "heading" | "text" | "button"; text: string; url: string }[];
+  /** "products": plan or product cards copied from the official website (text2 holds them). */
+  blocks: { type: "heading" | "text" | "button" | "products"; text: string; url: string; text2?: string }[];
 }
 export interface ProgramStep {
   id: string;
@@ -502,6 +504,52 @@ export function programTemplate(
   };
 }
 
+/**
+ * Adds a "compare plans" email after the first email when the official website publishes plans:
+ * the first listing's plan cards (names, coverage and prices as published), never member benefits.
+ */
+export function withComparePlans(program: Program, catalog: Catalog | null | undefined, goal: string, brand: Brand): Program {
+  if (!["welcome", "reengage", "lead_nurture"].includes(goal) || catalog?.feed?.kind !== "website") return program;
+  const plans = catalog.products.filter((p) => p.kind === "plan" && p.plan);
+  const group = plans[0]?.plan?.group;
+  const cards = plans.filter((p) => p.plan!.group === group).slice(0, 3);
+  if (cards.length < 2 || program.steps.some((s) => s.id === "cp1") || program.steps.length > 14) return program;
+  const first = program.steps.find((s) => s.type === "email" && s.next);
+  if (!first) return program;
+  const name = brand.displayName || "our";
+  const steps = program.steps.map((s) => (s.id === first.id ? { ...s, next: "cpw" } : s));
+  steps.splice(steps.indexOf(steps.find((s) => s.id === first.id)!) + 1, 0,
+    { id: "cpw", type: "wait", title: "Wait 2 days", waitDays: 2, next: "cp1" },
+    {
+      id: "cp1",
+      type: "email",
+      title: "Compare plans",
+      next: first.next,
+      email: {
+        subject: `Compare the ${name} plans`,
+        preheader: "What each plan covers and its price as published on our website.",
+        blocks: [
+          { type: "heading", text: "Find the plan that fits you", url: "" },
+          { type: "text", text: "Compare what each plan covers and its published price, then choose the one that fits.", url: "" },
+          {
+            type: "products",
+            text: "",
+            url: "",
+            text2: writeProductBlock({
+              checkedAt: catalog.checkedAt || new Date().toISOString(),
+              goal: "category",
+              ...(cards[0]!.category ? { category: cards[0]!.category } : {}),
+              items: cards.map((p) => ({ id: p.id, title: p.title, url: p.url, ...(p.price !== undefined ? { price: p.price } : {}), category: p.category, kind: "plan" as const, plan: p.plan })),
+            }),
+          },
+          { type: "button", text: "See all plans", url: site(brand) },
+        ],
+      },
+    },
+  );
+  return { ...program, steps };
+}
+
 /** Structural and content checks; throws with a readable reason. Links are limited to the client's known pages (its link table). */
 export function validateProgram(
   raw: unknown,
@@ -558,13 +606,20 @@ export function validateProgram(
       const e = s.email;
       if (!e || !Array.isArray(e.blocks))
         throw Error(`email ${id} has no content`);
-      const blocks = e.blocks.slice(0, 8).map((x) => ({
-        type: (["heading", "text", "button"].includes(x?.type)
-          ? x.type
-          : "text") as "heading" | "text" | "button",
-        text: str(x?.text, 1200),
-        url: x?.type === "button" ? pageOf(x?.url) : "",
-      }));
+      const blocks: ProgramEmail["blocks"] = e.blocks.slice(0, 8).flatMap((x): ProgramEmail["blocks"] => {
+        if (x?.type === "products") {
+          // Cards keep the names, prices and links exactly as copied from the website.
+          const d = readProductBlock(typeof x.text2 === "string" ? x.text2 : "");
+          return d?.items.length ? [{ type: "products" as const, text: str(x.text, 200), url: "", text2: writeProductBlock(d) }] : [];
+        }
+        return [
+          {
+            type: (["heading", "text", "button"].includes(x?.type) ? x.type : "text") as "heading" | "text" | "button",
+            text: str(x?.text, 1200),
+            url: x?.type === "button" ? pageOf(x?.url) : "",
+          },
+        ];
+      });
       if (!str(e.subject, 150)) throw Error(`email ${id} needs a subject`);
       if (!blocks.some((x) => x.type === "button"))
         blocks.push({ type: "button", text: "Learn more", url: site(brand) });

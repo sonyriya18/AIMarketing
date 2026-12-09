@@ -154,6 +154,16 @@ This "Checks" panel is our safety net before anything goes for review. It checks
 
 Now let me show the AI. I can ask it to improve the email, for example to make the tone friendlier. The AI works like a copywriter. It can improve the words, but it is not allowed to change the links. And if the AI tries to add a number that isn't in our email or our sources, the system rejects it.
 
+[Choose "Start from" → "Compare plans – from the official website".]
+
+The platform also reads the client's official website. For Amil Dental it finds the plans published there, with their prices: for example Dental Bronze Doc PF "a partir de R$42,42 por mês/vida". One click gives a "compare our plans" email with three plan cards, each with its own button to the official plan page. Under the cards it says the date the prices were read, so nobody sends an old price.
+
+[Click "Add member benefit". Point at the warning in the Checks panel.]
+
+Amil also publishes benefits for existing members, such as Desconto Farmácia. If we add one, the Checks panel warns: send this email only to current members, never to prospects.
+
+For Endeavour Group the same start gives an "our brands" email with brand cards: ALH, BWS, Dan Murphy's and the others, each linking to its brand page. There are no prices and no drink offers, because of the alcohol marketing rules.
+
 When we're happy, we save the email as a draft. Nothing is sent from here.
 
 ### Nurture Program Builder
@@ -165,6 +175,10 @@ In B2B, one email rarely closes a deal. Clients use nurture programs: a series o
 Here we can design that program: the entry point, the emails, the waiting time, and decisions like "did they open?" or "did they click?". The emails use the client's brand.
 
 What makes this useful is that the platform shows how many contacts we expect at each step, using this client's own open and click rates, not industry averages. For example, if 5,000 HR managers enter a program for Amil Dental's corporate dental plans, we can see how many will reach the second and third emails. If only a few people reach the end, we redesign it before anyone builds it in Eloqua.
+
+[Click "Use Amil Dental template", then the "Compare plans" step.]
+
+When the client's website publishes plans, the program gets an extra "Compare plans" email two days after the first one, with the plan cards from the website. The prices are copied, not typed, so they can't be changed by mistake.
 
 ### Ask Eloqua AI
 
@@ -189,6 +203,10 @@ The tabs are the same as in Eloqua, so I'll focus on what is different here.
 [Open Audience Builder.]
 
 In the Audience Builder, we can describe the audience we want in plain English. For example: "members who bought red wine in the last 90 days but haven't opened an email in 30 days". The platform matches this to the fields this Unity data actually has, and shows how many people match. Then we save it as a draft. Nothing is created in Unity directly.
+
+[Scroll to "Who gets which offer".]
+
+Below that, the platform suggests who should get which offer, based on the client's website. For Amil Dental: people looking at personal plans get the personal plan cards, people looking at business plans get the business plan cards, and current members get the member benefits. Member benefits never go to prospects. For Endeavour Group it suggests "Brand explorers": people who visited a brand page.
 
 ### Who can really be reached
 
@@ -262,6 +280,10 @@ I want to mention that the Responsys module is the application our team lead bui
 
 The Summary gives the account-level performance, with an AI summary of what is working and what isn't.
 
+[Point at "Send relevant offers to the right audience".]
+
+The Summary also says what the official website publishes. For Amil Dental: 8 plan cards, in two listings, "Para você, CPF" for people and "Para sua empresa, CNPJ" for companies, and which benefits are for members only. The next step is to add them in the AI Simulator.
+
 ### AI Simulator
 
 [Open AI Simulator.]
@@ -296,11 +318,11 @@ From the simulator we choose one of the recommended campaigns and its email temp
 
 [If the campaign is Welcome or Re-engagement, show "Include a published website offer".]
 
-For some campaigns, like Welcome or Re-engagement, we can include an offer published on the client's website. It is copied in the original words, and we tick a box to confirm we have checked the terms.
+For campaigns like Welcome, Re-engagement, Win-back or Retention, we can include an offer published on the client's website. It is copied in the original words, and we tick a box to confirm we have checked the terms.
 
-[For Amil Dental, choose "Website plan cards (3)" in the dropdown and tick the box.]
+[For Amil Dental, choose "Website plan cards: Para você, CPF (3)" in the dropdown and tick the box. Then show "Website plan cards: Para sua empresa, CNPJ (5)".]
 
-For Amil Dental, the tool reads the plans published on amildental.com.br: Dental Bronze Doc PF from R$42,42, Prata Clareia PF from R$75,65 and Ouro Orto PF from R$111,77 per month per person. We can include all plan cards, all eligible offers, or just one plan. Member-only offers, like Invisalign, are shown but greyed out, because a re-engagement campaign goes to inactive prospects, not members. Once we tick the box, both email layouts show the plan cards, and each card's button opens the official plan page. For Endeavour Group the website offers are for members only, so the email keeps its normal content.
+For Amil Dental, the tool reads the plans published on amildental.com.br: Dental Bronze Doc PF from R$42,42, Prata Clareia PF from R$75,65 and Ouro Orto PF from R$111,77 per month per person. The business plans are there too, for example Dental Bronze Doc "Mensais a partir de R$22,06 por pessoa", with the price for each group size, like "2 a 29 pessoas: R$26,90". We can include one listing's plan cards, all eligible offers, or just one plan. Member-only offers, like Invisalign, are shown but greyed out, because a re-engagement campaign goes to inactive prospects, not members. Once we tick the box, both email layouts show the plan cards, and each card's button opens the official plan page. For Endeavour Group the website offers are for members only, so the email keeps its normal content.
 
 [Point at the preview, then "Copy RPL" and "Download .htm".]
 

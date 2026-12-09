@@ -103,6 +103,21 @@ export const AiSummaryCard: React.FC<{ reportId: string; focus?: 'page' | 'simul
       </div>
       {q.data?.businessContext && <div className="mb-3 rounded-lg border border-violet-100 bg-white/70 p-3 text-xs text-[#6b554d]">
         <p><strong>{q.data.businessContext.status === 'ready' ? 'Business context retrieved' : 'Business context'}:</strong> {q.data.businessContext.message}</p>
+        {(() => {
+          const offers = q.data.businessContext.status === 'ready' ? q.data.businessContext.offers ?? [] : [];
+          const plans = offers.filter((o) => o.plan && o.plan.group !== 'Products');
+          const products = offers.filter((o) => o.plan?.group === 'Products');
+          const members = offers.filter((o) => !o.plan && o.audience === 'members');
+          const groups = [...new Set(plans.map((o) => o.plan!.group).filter(Boolean))];
+          // Shown once per page: in the card that leads with the executive summary.
+          if ((!plans.length && !products.length && !members.length) || !sections.includes('executive') || sections.includes('winner')) return null;
+          return <div className="mt-2 rounded-md border border-cyan-200 bg-cyan-50 p-2 text-cyan-950" data-testid="website-offers-summary">
+            <p className="font-semibold">Send relevant offers to the right audience</p>
+            <p>{plans.length ? `The official website publishes ${plans.length} plan card${plans.length === 1 ? '' : 's'}${groups.length ? ` (${groups.join(' · ')})` : ''} you can use in email content.` : products.length ? `The official website lists ${products.length} product${products.length === 1 ? '' : 's'} with prices you can use in email content.` : 'The official website publishes offers for existing members.'}</p>
+            <p><strong>Next step:</strong> {plans.length || products.length ? 'Test the published cards with prospects, with one clear route to the official page. ' : ''}{members.length ? `Keep member-only benefits (${members.map((o) => o.title).join(', ')}) for existing members.` : ''}</p>
+            <p className="mt-1 text-[11px]">{plans.length ? `Published plan cards available: ${plans.length}` : products.length ? `Products with published prices: ${products.length}` : `Member offers: ${members.length}`} · Add them in AI Simulator step 5 · checked {new Date(q.data.businessContext.checkedAt).toLocaleString()}</p>
+          </div>;
+        })()}
         {q.data.businessContext.sources.length > 0 && <p className="mt-1">Website sources · checked {new Date(q.data.businessContext.checkedAt).toLocaleString()}: {q.data.businessContext.sources.map((s, i) => <a key={s.url} className="underline ml-2 text-violet-800" href={s.url} target="_blank" rel="noreferrer">Page {i + 1}</a>)}</p>}
       </div>}
       {q.data?.aiError && (

@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Download, ExternalLink, RefreshCw, ShoppingBag, Store, Tag, Trash2, Upload } from "lucide-react";
 import { api } from "./api";
 import { Button, ErrorBox, Field, Panel } from "./ui";
-import { discountPct, money, onSale, type Catalog, type Offer, type Product } from "../shared/products";
+import { discountPct, money, onSale, priceText, type Catalog, type Offer, type Product } from "../shared/products";
 
 export type CatalogData = Catalog & { total: number; stale: boolean };
 
@@ -56,7 +56,9 @@ export function ProductCard({ p, compact = false, action }: { p: Product; compac
         {p.category && <span className="pc-cat">{p.category}</span>}
         <strong title={p.title}>{p.title}</strong>
         <span className="pc-price">
-          {onSale(p) ? (
+          {p.kind === "brand" ? null : p.plan ? (
+            <b>{priceText(p)}</b>
+          ) : onSale(p) ? (
             <>
               <b>{money(p.salePrice, p.currency)}</b> <s>{money(p.price, p.currency)}</s>
             </>
@@ -64,12 +66,14 @@ export function ProductCard({ p, compact = false, action }: { p: Product; compac
             <b>{money(p.price, p.currency) || "Price on website"}</b>
           )}
         </span>
-        <span className={"pc-stock " + p.availability}>
-          {p.availability === "in_stock" ? "In stock" : p.availability === "out_of_stock" ? "Out of stock" : p.availability === "preorder" ? "Pre-order" : "Stock not stated"}
-        </span>
+        {!p.kind || p.kind === "product" ? (
+          <span className={"pc-stock " + p.availability}>
+            {p.availability === "in_stock" ? "In stock" : p.availability === "out_of_stock" ? "Out of stock" : p.availability === "preorder" ? "Pre-order" : "Stock not stated"}
+          </span>
+        ) : null}
         <span className="pc-links">
           <a href={p.url} target="_blank" rel="noreferrer">
-            View product <ExternalLink size={12} />
+            {p.kind === "plan" ? "View plan" : p.kind === "brand" ? "View brand page" : "View product"} <ExternalLink size={12} />
           </a>
           {action}
         </span>

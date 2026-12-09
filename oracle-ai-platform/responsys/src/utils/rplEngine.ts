@@ -188,7 +188,7 @@ function planCardsBlock(c: EmailContent, t: { primary: string; accent: string })
   const day = c.planCardsCheckedAt && Number.isFinite(Date.parse(c.planCardsCheckedAt))
     ? new Date(c.planCardsCheckedAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
-  return `<div data-plan-cards="true" style="margin:18px 0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px">${rows.join('')}</table><p style="margin:4px 0 0;font-size:11px;color:#8a8a8e">Lowest published prices as listed on ${escapeHtml(host)}${day ? ` on ${day}` : ''}. Check conditions, waiting periods and availability on the official website.</p></div>`;
+  return `<div data-plan-cards="true" style="margin:18px 0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px">${rows.join('')}</table><p style="margin:4px 0 0;font-size:11px;color:#8a8a8e">Prices as published on ${escapeHtml(host)}${day ? ` on ${day}` : ''}. Check conditions, eligibility and availability on the official website.</p></div>`;
 }
 
 export function buildEmailRpl(c: EmailContent, o: BuildOptions): string {

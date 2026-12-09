@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import { ShoppingBag, Users } from "lucide-react";
 import { Panel } from "./ui";
 import { ago, useCatalog } from "./Catalog";
-import { money, onSale, productAudiences, productPages, type PageInsight } from "../shared/products";
+import { money, onSale, priceText, productAudiences, productPages, type PageInsight } from "../shared/products";
 import type { Studio } from "../shared/catalog";
 
 const INSIGHT: Record<PageInsight, { label: string; tone: string; action: string }> = {
@@ -39,10 +39,18 @@ export function ProductPages({ studio, onSelect }: { studio: Studio; onSelect: (
     [shop, studio],
   );
   if (!shop?.products.length || !r) return null;
+  const site = shop.feed?.kind === "website";
+  // From the official website: shown only when this data has visits on those plan or product pages.
+  if (site && !r.rows.length) return null;
+  const noun = shop.products.every((p) => p.kind === "brand") ? "brand pages" : shop.products.some((p) => p.kind === "plan") ? "plans" : "products";
   return (
     <Panel
-      title="Product pages"
-      subtitle={`Website page traffic joined to the ${shop.total.toLocaleString()} products in the shop feed (prices and stock checked ${ago(shop.checkedAt)}).`}
+      title={site && noun === "plans" ? "Plan pages" : site && noun === "brand pages" ? "Brand pages" : "Product pages"}
+      subtitle={
+        site
+          ? `Website page traffic joined to the ${shop.total.toLocaleString()} ${noun} published on the official website (read ${ago(shop.checkedAt)}).`
+          : `Website page traffic joined to the ${shop.total.toLocaleString()} products in the shop feed (prices and stock checked ${ago(shop.checkedAt)}).`
+      }
     >
       <section className="product-pages" aria-label="Product pages">
         {!r.rows.length ? (
@@ -103,7 +111,11 @@ export function ProductPages({ studio, onSelect }: { studio: Studio; onSelect: (
                           </button>
                         </td>
                         <td>
-                          {onSale(p) ? (
+                          {p.kind === "brand" ? (
+                            "–"
+                          ) : p.plan ? (
+                            priceText(p)
+                          ) : onSale(p) ? (
                             <>
                               <b>{money(p.salePrice, p.currency)}</b>{" "}
                               <s className="muted">{money(p.price, p.currency)}</s>
@@ -112,7 +124,7 @@ export function ProductPages({ studio, onSelect }: { studio: Studio; onSelect: (
                             money(p.price, p.currency) || "–"
                           )}
                         </td>
-                        <td>{p.availability === "out_of_stock" ? "Out of stock" : p.availability === "preorder" ? "Pre-order" : "In stock"}</td>
+                        <td>{p.kind && p.kind !== "product" ? "Published" : p.availability === "out_of_stock" ? "Out of stock" : p.availability === "preorder" ? "Pre-order" : "In stock"}</td>
                         <td className="num">{row.views.toLocaleString()}</td>
                         <td className="num">{pct(row.conversion)}</td>
                         <td>
@@ -141,15 +153,30 @@ export function ProductAudiences({ brand, onUse }: { brand: string; onUse: (requ
   return (
     <section className="product-audiences" aria-label="Product audiences" data-testid="product-audiences">
       <h3 className="builder-h">
-        <Users size={15} aria-hidden /> Product-interest audiences from the {brand} shop
+        <Users size={15} aria-hidden />{" "}
+        {shop.feed?.kind === "website"
+          ? `Who gets which offer: audiences from the ${brand} website`
+          : `Product-interest audiences from the ${brand} shop`}
       </h3>
+      {shop.feed?.kind === "website" && (
+        <p className="muted">
+          As published on the official website (read {ago(shop.checkedAt)}).
+          {shop.products.some((p) => p.kind === "plan")
+            ? " Prospects get the plan cards; member benefits go to current members only."
+            : shop.offers.some((o) => o.audience === "members")
+              ? " Member benefits go to current members only."
+              : ""}
+        </p>
+      )}
       <div className="strategy-grid">
         {ideas.map((a) => (
           <div className="strategy-card" key={a.id}>
             <strong>{a.name}</strong>
             <p>{a.who}</p>
             <small>
-              {a.size.products} {a.size.products === 1 ? "product" : "products"}
+              {a.id === "members"
+                ? "Member benefits, current members only"
+                : `${a.size.products} ${a.id.startsWith("plans:") ? (a.size.products === 1 ? "plan" : "plans") : a.id === "brands" ? (a.size.products === 1 ? "brand page" : "brand pages") : a.size.products === 1 ? "product" : "products"}`}
               {a.size.onSale ? ` · ${a.size.onSale} on sale` : ""}
             </small>
             <p className="muted">Activate: {a.activation}</p>

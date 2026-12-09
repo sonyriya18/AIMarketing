@@ -189,3 +189,28 @@ The offer dropdown now offers: *Keep this campaign without an offer*, *Website p
 | `tests/unit/website-plans.test.ts` (new), `tests/unit/journeys.test.ts` | Plan listing, prices, choices, member-only exclusion and email output; the example account name in the journey test is now Harbour Insurance. |
 
 Also requested: the example name "Suncorp" is no longer shown anywhere (the *Other account* name box now says "e.g. your client's company name"). Any company can still be added as an Other account.
+
+### Website plans and products for all accounts (2026-12-09, Final-20, at the user's request)
+
+Requested: the plan cards should work for every account and listing the website publishes, and the email should change with the chosen cards.
+
+What changed in the AI Simulator, step 5:
+
+1. **Every plan listing is read.** On Amil Dental the website shows two listings: *Para você, CPF* (personal plans, price per month per person) and *Para sua empresa, CNPJ* (business plans, monthly price per person with the price for each group size, e.g. "2 a 29 pessoas: R$26,90"). Each listing becomes its own choice: *Website plan cards: Para você, CPF (3)* and *Website plan cards: Para sua empresa, CNPJ (n)*.
+2. **Other accounts get product cards.** When a website publishes products with prices (structured product data, or a Shopify store's product list), they become *Website product cards (n)*, with the published price and, for a sale, the "Was" price. The email button reads "View these products".
+3. **More strategies may use an offer.** Welcome, Re-engagement, Revenue, Win-back, Engagement, Cart and Retention. Prospect strategies never get member-only offers. Retention (current members) gets member offers only, not plans to buy.
+4. **Summary line.** The Summary shows "Send relevant offers to the right audience": how many published plan cards were found, in which listings, the member-only benefits, and the next step (add them in AI Simulator step 5).
+5. **Footnote** under the cards: "Prices as published on {site} on {date}. Check conditions, eligibility and availability on the official website."
+
+Prices, names and labels are always copied from the website with the date they were read. An offer older than 24 hours must be refreshed. Endeavour Group: no prices or drink offers are used (alcohol marketing rules).
+
+| File | Change |
+|---|---|
+| `shared/business/commerce-plans.ts` (new) | Reads every visible Oracle Commerce plan listing (its labels, price divisor, payment lines, group-size prices) and the member benefits. No other imports; the platform keeps an identical copy. |
+| `server/modules/insights/business-offers.ts` | `planOffers` now uses the shared reader and keeps the listing name; new `productOffers` (structured product data and Shopify products). |
+| `server/modules/insights/business.ts` | Reads all plan listings and published products during website research. |
+| `shared/business/offers.ts` | Listing name on each plan (`group`), `planGroups`, more offer strategies, member rules for prospects and Retention. |
+| `src/components/WebsiteOfferPicker.tsx`, `src/components/WhatIfSimulator.tsx` | One choice per listing; the price next to each offer; clearer reasons when an offer is excluded. |
+| `src/content/journeyTemplates.ts`, `src/utils/rplEngine.ts` | "View these products" button for product cards; new footnote wording. |
+| `src/components/AiSummary.tsx` | The website offers summary block. |
+| `tests/unit/website-plans.test.ts` | Personal and business listings, group-size prices, choices per listing, member rules, product cards. |

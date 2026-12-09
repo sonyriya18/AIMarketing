@@ -906,7 +906,7 @@ const BLOCK_LABEL: Record<BlockType, string> = {
   divider: "Divider",
   columns: "2 columns",
   bullets: "Bullet list",
-  products: "Products from the shop",
+  products: "Product, plan or brand cards",
   offer: "Website offer",
 };
 type Starter = {
@@ -1293,6 +1293,13 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
         const rows: (typeof d.items)[] = [];
         for (let i = 0; i < d.items.length; i += cols) rows.push(d.items.slice(i, i + cols));
         const card = (p: (typeof d.items)[number]) => {
+          const cell = (inner: string) => `<td valign="top" width="${Math.floor(100 / cols)}%" style="padding:0 6px 12px"><div style="border:1px solid #ececec;border-radius:${Math.min(radius, 10)}px;overflow:hidden;background:#fff;padding:14px 14px 16px">${inner}</div></td>`;
+          if (p.kind === "plan" && p.plan) {
+            const pl = p.plan;
+            return cell(`${pl.group ? `<span style="display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:${button};font-weight:bold;margin:0 0 6px;font-family:${SANS}">${esc(pl.group)}</span>` : ""}<a href="${esc(safeUrl(p.url))}" style="font-family:${head};font-size:16px;line-height:1.3;color:${ink};text-decoration:none;font-weight:bold">${esc(p.title)}</a>${pl.coverage ? `<p style="margin:6px 0 0;font-size:12px;line-height:1.45;color:#5a5a5e">${esc(pl.coverage)}</p>` : ""}${pl.features.length ? `<ul style="margin:8px 0 0;padding:0 0 0 16px;font-size:12px;line-height:1.5;color:#3a3a3c">${pl.features.slice(0, 4).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}${pl.procedures ? `<p style="margin:6px 0 0;font-size:12px;color:#5a5a5e">${esc(pl.procedures)}</p>` : ""}<p style="margin:12px 0 0;font-size:12px;color:#5a5a5e">${esc(pl.priceFrom)}</p><p style="margin:0;font-size:22px;line-height:1.2;font-weight:bold;color:${ink}">${esc(pl.price)}</p>${pl.pricePer ? `<p style="margin:0;font-size:12px;color:#5a5a5e">${esc(pl.pricePer)}</p>` : ""}${pl.payments.length ? `<p style="margin:6px 0 10px;font-size:11px;line-height:1.45;color:#8a8a8e">${pl.payments.slice(0, 3).map(esc).join("<br>")}</p>` : `<p style="margin:0 0 10px"></p>`}${link(p.url, pl.button || "View plan details")}`);
+          }
+          if (p.kind === "brand")
+            return cell(`<a href="${esc(safeUrl(p.url))}" style="font-family:${head};font-size:16px;line-height:1.3;color:${ink};text-decoration:none;font-weight:bold">${esc(p.title)}</a>${p.description ? `<p style="margin:6px 0 10px;font-size:13px;line-height:1.5;color:#3a3a3c">${esc(p.description)}</p>` : `<p style="margin:0 0 10px"></p>`}${link(p.url, "Explore")}`);
           const sale = p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price;
           const pct = sale ? Math.round((1 - p.salePrice! / p.price!) * 100) : 0;
           const price = sale
@@ -1307,12 +1314,12 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
             return "";
           }
         })();
-        return `${b.text ? `<h2 style="font-family:${head};font-size:20px;line-height:1.3;margin:8px 0 12px;color:${ink}">${esc(b.text)}</h2>` : ""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px;width:calc(100% + 12px)">${rows.map((r) => `<tr>${r.map(card).join("")}${r.length < cols ? `<td width="${Math.floor(100 / cols) * (cols - r.length)}%"></td>` : ""}</tr>`).join("")}</table><p style="font-size:11px;color:#8a8a8e;margin:0 0 16px">Prices and availability as listed on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}; they may change.</p>`;
+        return `${b.text ? `<h2 style="font-family:${head};font-size:20px;line-height:1.3;margin:8px 0 12px;color:${ink}">${esc(b.text)}</h2>` : ""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px;width:calc(100% + 12px)">${rows.map((r) => `<tr>${r.map(card).join("")}${r.length < cols ? `<td width="${Math.floor(100 / cols) * (cols - r.length)}%"></td>` : ""}</tr>`).join("")}</table><p style="font-size:11px;color:#8a8a8e;margin:0 0 16px">${d.items.every((x) => x.kind === "brand") ? `Brands as listed on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}.` : d.items.some((x) => x.kind === "plan") ? `Prices as published on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}. Check conditions, eligibility and availability on the official website.` : `Prices and availability as listed on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}; they may change.`}</p>`;
       }
       if (b.type === "offer") {
         const st = readOfferStamp(b.text2);
         const { title, body } = splitCol(b.text);
-        return `<div style="background:${panel};border-left:4px solid ${button};border-radius:${Math.min(radius, 8)}px;padding:16px 18px;margin:6px 0 18px"><p style="margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${button};font-weight:bold;font-family:${SANS}">Current offer</p>${title ? `<h3 style="font-family:${head};font-size:18px;line-height:1.3;margin:0 0 6px;color:${ink}">${esc(title)}</h3>` : ""}${body ? `<p style="font-size:14px;line-height:1.55;margin:0 0 10px;color:#3a3a3c">${esc(body).replace(/\n/g, "<br>")}</p>` : ""}${b.url ? link(b.url, "See offer details and terms") : ""}${st ? `<p style="font-size:11px;color:#8a8a8e;margin:8px 0 0">As published on ${esc(shortDate(st.checkedAt))}.</p>` : ""}</div>`;
+        return `<div style="background:${panel};border-left:4px solid ${button};border-radius:${Math.min(radius, 8)}px;padding:16px 18px;margin:6px 0 18px"><p style="margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${button};font-weight:bold;font-family:${SANS}">${st?.audience === "members" ? "Member benefit" : "Current offer"}</p>${title ? `<h3 style="font-family:${head};font-size:18px;line-height:1.3;margin:0 0 6px;color:${ink}">${esc(title)}</h3>` : ""}${body ? `<p style="font-size:14px;line-height:1.55;margin:0 0 10px;color:#3a3a3c">${esc(body).replace(/\n/g, "<br>")}</p>` : ""}${b.url ? link(b.url, "See offer details and terms") : ""}${st ? `<p style="font-size:11px;color:#8a8a8e;margin:8px 0 0">${st.audience === "members" ? "For current members. " : ""}As published on ${esc(shortDate(st.checkedAt))}.</p>` : ""}</div>`;
       }
       if (b.type === "button")
         return `<p style="margin:20px 0;${t ? "text-align:center" : ""}"><a href="${esc(safeUrl(b.url))}" style="display:inline-block;background:${button};color:${buttonInk};text-decoration:none;padding:13px 26px;border-radius:${radius}px;font-weight:bold;font-family:${SANS}">${esc(b.text || "Learn more")}${chev}</a></p>`;
@@ -1418,8 +1425,8 @@ export function emailChecks(
       out.push({
         ok: !old,
         text: old
-          ? `Product prices were checked ${ago(d.checkedAt)}: refresh them before sending`
-          : `${d.items.length} product(s) with prices checked ${ago(d.checkedAt)}`,
+          ? `${d.items.every((x) => x.kind === "brand") ? "Brand cards were" : "Prices were"} checked ${ago(d.checkedAt)}: refresh them before sending`
+          : `${d.items.length} ${d.items.some((x) => x.kind === "plan") ? "plan card(s) with published prices" : d.items.every((x) => x.kind === "brand") ? "brand card(s) from the website" : "product(s) with prices"} checked ${ago(d.checkedAt)}`,
       });
       if (catalog?.products.length) {
         const drift = blockDrift(d, catalog.products);
@@ -1440,6 +1447,8 @@ export function emailChecks(
     }
     if (b.type === "offer") {
       const st = readOfferStamp(b.text2);
+      if (st?.audience === "members")
+        out.push({ ok: false, text: "Member benefit: send this email only to current members (an audience of customers), never to prospects" });
       const live = catalog?.offers.some((o) => o.id === st?.id || o.url === b.url);
       out.push({
         ok: !!live || !catalog,
@@ -1478,6 +1487,39 @@ function ShopStrip({
   const sale = shop.products.filter(
     (p) => p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price,
   ).length;
+  if (shop.feed?.kind === "website") {
+    const plans = shop.products.filter((p) => p.kind === "plan");
+    const brands = shop.products.filter((p) => p.kind === "brand");
+    const groups = [...new Set(plans.map((p) => p.plan?.group || ""))].filter(Boolean);
+    const members = shop.offers.filter((o) => o.audience === "members").length;
+    const what = plans.length ? `${plans.length} plan(s)` : brands.length ? `${brands.length} brand page(s)` : `${shop.products.length} product(s) with prices`;
+    return (
+      <div className="shop-strip" data-testid="shop-strip">
+        <div>
+          <strong>From the official website: {what}</strong>
+          <small>
+            {groups.length ? groups.join(" · ") + " · " : ""}
+            {members ? `${members} member benefit(s), for current members only · ` : ""}
+            {shop.offers.length - members ? `${shop.offers.length - members} offer(s) · ` : ""}
+            read {ago(shop.checkedAt)}
+            {shop.stale ? " – re-check before sending" : ""}
+          </small>
+        </div>
+        <span>
+          {!!shop.products.length && (
+            <Button onClick={onSale}>
+              <Plus size={14} /> {plans.length ? "Add plan cards" : brands.length ? "Add brand cards" : "Add product cards"}
+            </Button>
+          )}
+          {!!shop.offers.length && (
+            <Button onClick={onOffer}>
+              <Plus size={14} /> {shop.offers.every((o) => o.audience === "members") ? "Add member benefit" : "Add current offer"}
+            </Button>
+          )}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="shop-strip" data-testid="shop-strip">
       <div>
@@ -1552,7 +1594,7 @@ function ProductBlockEditor({
           <option value="new">{PICK_LABEL.new}</option>
           {(shop?.categories || []).slice(0, 20).map((c) => (
             <option key={c.name} value={"c:" + c.name}>
-              Category: {c.name} ({c.count})
+              {shop?.feed?.kind === "website" ? (c.name === "Brands" ? "Brands" : "Listing") : "Category"}: {c.name} ({c.count})
             </option>
           ))}
           <option value="manual">{PICK_LABEL.manual}</option>
@@ -1579,7 +1621,9 @@ function ProductBlockEditor({
             {p.image ? <img src={p.image} alt="" referrerPolicy="no-referrer" /> : <span />}
             <span className="pp-title">{p.title}</span>
             <span className="pp-price">
-              {p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price ? (
+              {p.kind === "brand" ? null : p.plan ? (
+                <b>{p.plan.price}</b>
+              ) : p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price ? (
                 <>
                   <b>{money(p.salePrice, p.currency)}</b> <s>{money(p.price, p.currency)}</s>
                 </>
@@ -1612,14 +1656,18 @@ function ProductBlockEditor({
             .slice(0, 400)
             .map((p) => (
               <option key={p.id} value={p.id}>
-                {p.title} – {money(p.salePrice ?? p.price, p.currency)}
+                {p.title}
+                {p.kind === "brand" ? "" : ` – ${p.plan ? p.plan.price : money(p.salePrice ?? p.price, p.currency)}`}
               </option>
             ))}
         </select>
       )}
       <small className="muted">
-        Names, images, prices and links are copied from the shop feed
-        {d.checkedAt ? ` (checked ${ago(d.checkedAt)})` : ""}; out-of-stock products are never picked.
+        {shop?.feed?.kind === "website"
+          ? "Names, prices and links are copied from the official website as published"
+          : "Names, images, prices and links are copied from the shop feed"}
+        {d.checkedAt ? ` (checked ${ago(d.checkedAt)})` : ""}
+        {shop?.feed?.kind === "website" ? "." : "; out-of-stock products are never picked."}
       </small>
     </div>
   );
@@ -1650,6 +1698,7 @@ function OfferBlockEditor({
         {offers.map((o) => (
           <option key={o.id} value={o.id}>
             {o.title}
+            {o.audience === "members" ? " (current members only)" : ""}
           </option>
         ))}
       </select>
@@ -1868,7 +1917,17 @@ export function EmailBuilder({
     };
     return {
       type: "products",
-      text: heading ?? (g === "offers" ? "On sale now" : g === "category" && opts.category ? `Shop ${opts.category}` : "Picked for you"),
+      text:
+        heading ??
+        (items.every((p) => p.kind === "plan")
+          ? "Compare our plans"
+          : items.every((p) => p.kind === "brand")
+            ? "Our brands"
+            : g === "offers"
+              ? "On sale now"
+              : g === "category" && opts.category
+                ? `Shop ${opts.category}`
+                : "Picked for you"),
       url: "",
       text2: writeProductBlock(data),
     };
@@ -1877,7 +1936,7 @@ export function EmailBuilder({
     type: "offer",
     text: `${o.title}\n${o.text}`,
     url: o.url,
-    text2: JSON.stringify({ id: o.id, checkedAt: o.checkedAt, source: o.source }),
+    text2: JSON.stringify({ id: o.id, checkedAt: o.checkedAt, source: o.source, ...(o.audience === "members" ? { audience: "members" } : {}) }),
   });
   /** Re-picks a product block from today's catalogue with the same choice. */
   const refreshProducts = (b: Block) => {
@@ -1897,6 +1956,42 @@ export function EmailBuilder({
   /** Starter: products and the current offer from the client's own shop, prices as listed now. */
   const startShop = () => {
     const n = client.displayName || brand;
+    if (shop?.feed?.kind === "website") {
+      const plans = shop.products.filter((p) => p.kind === "plan");
+      const brands = shop.products.filter((p) => p.kind === "brand");
+      const first = plans[0]?.plan?.group;
+      // Prospects get the first listing's plan cards; member benefits are never in this email.
+      const cards = plans.length
+        ? productBlock("category", { category: first ? plans[0]!.category : undefined, count: 3 }, "")
+        : productBlock("new", { count: brands.length ? 6 : 3 }, "");
+      const offer = shop.offers.find((o) => o.audience !== "members");
+      setSubject(plans.length ? `${n}: compare our plans` : brands.length ? `${n}: our brands` : `${n}: picked for you`);
+      setPreheader(
+        plans.length
+          ? `See what each ${n} plan covers and its published price, then choose the one that fits.`
+          : brands.length
+            ? `Explore the ${n} brands.`
+            : `A few products from ${n}, with the prices published today.`,
+      );
+      setBlocks(
+        [
+          { type: "heading", text: plans.length ? "Find the plan that fits you" : brands.length ? `Discover the ${n} brands` : "Picked for you", url: "" },
+          {
+            type: "text",
+            text: plans.length
+              ? `Compare the ${n} plans side by side: what each one covers and its price as published on our website today.`
+              : brands.length
+                ? `Get to know the brands of ${n}.`
+                : `A few products from ${n}, with the prices published on our website today.`,
+            url: "",
+          },
+          ...(cards ? [cards] : []),
+          ...(offer ? [offerBlock(offer)] : []),
+          { type: "button", text: plans.length ? "See all plans" : "Visit our website", url: pageFor("home") },
+        ].map((b) => ({ ...b, id: newId() })) as Block[],
+      );
+      return;
+    }
     const picks = productBlock("offers");
     const offer = shop?.offers.find((o) => o.source === "website") || shop?.offers[0];
     const onSaleNow = picks && readProductBlock(picks.text2)?.goal === "offers";
@@ -2034,7 +2129,13 @@ export function EmailBuilder({
                 ))}
                 {!!shop?.products.length && (
                   <option value="shop">
-                    Picked for you – products &amp; offers from the shop
+                    {shop.feed?.kind === "website"
+                      ? shop.products.some((p) => p.kind === "plan")
+                        ? "Compare plans – from the official website"
+                        : shop.products.some((p) => p.kind === "brand")
+                          ? "Our brands – from the official website"
+                          : "Picked for you – products from the official website"
+                      : "Picked for you – products & offers from the shop"}
                   </option>
                 )}
                 <option value="blank">Blank</option>

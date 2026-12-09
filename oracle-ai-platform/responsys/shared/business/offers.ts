@@ -11,6 +11,8 @@ export const WebsitePlanSchema = z.object({
   payments: z.array(z.string().max(160)).max(4),
   button: z.string().max(60),
   band: z.string().max(40),
+  /** The website's own listing label, e.g. "Para você, CPF" or "Para sua empresa, CNPJ"; "Products" for priced products. */
+  group: z.string().max(80).optional(),
 }).strict();
 export type WebsitePlan = z.infer<typeof WebsitePlanSchema>;
 
@@ -22,20 +24,47 @@ export const WebsiteOfferSchema = z.object({
 }).strict();
 export type WebsiteOffer = z.infer<typeof WebsiteOfferSchema>;
 
+/** Campaign strategies that may include a published website offer. */
+export const OFFER_STRATEGIES = ['welcome', 'reengage', 'revenue', 'winback', 'engagement', 'cart', 'retention'];
+/** Strategies sent to prospects or lapsed contacts: member-only offers never go to them. */
+const PROSPECTS = ['reengage', 'revenue', 'winback', 'engagement', 'cart'];
+
 export function usableWebsiteOffer(offer: WebsiteOffer, strategy: string, now = Date.now()): boolean {
   const age = now - Date.parse(offer.checkedAt);
-  return ['welcome', 'reengage'].includes(strategy) && age >= 0 && age < 24 * 60 * 60_000
-    && !(strategy === 'reengage' && offer.audience === 'members');
+  return OFFER_STRATEGIES.includes(strategy) && age >= 0 && age < 24 * 60 * 60_000
+    && !(PROSPECTS.includes(strategy) && offer.audience === 'members')
+    // Current members (retention) get member offers only, not plans to buy.
+    && !(strategy === 'retention' && offer.audience !== 'members');
 }
 
 /** Picker choices that include several offers at once. */
 export const PLAN_CARDS = '__plans';
 export const ALL_ELIGIBLE = '__all';
 
-/** The offers a picker choice stands for: none, one offer, all plan cards, or all eligible offers. */
+/** The plan or product listings among the usable offers, in website order (consumer listing first). */
+export function planGroups(offers: WebsiteOffer[], strategy: string, now = Date.now()): { id: string; label: string; count: number }[] {
+  const out: { id: string; label: string; count: number }[] = [];
+  for (const offer of offers) {
+    if (!offer.plan || !usableWebsiteOffer(offer, strategy, now)) continue;
+    const group = offer.plan.group ?? '';
+    const hit = out.find((g) => g.id === `${PLAN_CARDS}:${group}`);
+    if (hit) hit.count = Math.min(hit.count + 1, 6);
+    else out.push({ id: `${PLAN_CARDS}:${group}`, label: group, count: 1 });
+  }
+  return out.map((g) => ({ ...g, label: `${g.label === 'Products' ? 'Website product cards' : 'Website plan cards'}${g.label && g.label !== 'Products' && out.length > 1 ? `: ${g.label}` : ''} (${g.count})` }));
+}
+
+/**
+ * The offers a picker choice stands for: none, one offer, the cards of one plan listing, or all
+ * eligible offers (the first listing's cards plus the other offers this audience may receive).
+ */
 export function offersForChoice(offers: WebsiteOffer[], choice: string, strategy: string, now = Date.now()): WebsiteOffer[] {
   const usable = offers.filter((offer) => usableWebsiteOffer(offer, strategy, now));
-  if (choice === PLAN_CARDS) return usable.filter((offer) => offer.plan).slice(0, 6);
-  if (choice === ALL_ELIGIBLE) return usable.slice(0, 6);
+  const firstGroup = usable.find((offer) => offer.plan)?.plan?.group ?? '';
+  if (choice === PLAN_CARDS || choice.startsWith(`${PLAN_CARDS}:`)) {
+    const group = choice === PLAN_CARDS ? firstGroup : choice.slice(PLAN_CARDS.length + 1);
+    return usable.filter((offer) => offer.plan && (offer.plan.group ?? '') === group).slice(0, 6);
+  }
+  if (choice === ALL_ELIGIBLE) return usable.filter((offer) => !offer.plan || (offer.plan.group ?? '') === firstGroup).slice(0, 6);
   return usable.filter((offer) => offer.id === choice).slice(0, 1);
 }

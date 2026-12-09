@@ -1,7 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { request } from 'node:https';
 import { isIP } from 'node:net';
-import { planListing, planOffers, websiteOffers } from './business-offers';
+import { planListings, planOffers, plansUrl, productOffers, websiteOffers } from './business-offers';
 import type { WebsiteOffer } from '../../../shared/business/offers';
 
 export interface BusinessContext {
@@ -122,20 +122,23 @@ async function readWebsite(website: string | undefined): Promise<BusinessContext
     url = new URL(home.url);
     const sources: BusinessContext['sources'] = [];
     const offers = websiteOffers(home.html, home.url, home.url, checkedAt);
+    // Products with a published price (structured data, or a Shopify store's public product list).
+    let shopify: string | undefined;
+    if (/cdn\.shopify\.com|Shopify\.theme/i.test(home.html)) {
+      try { shopify = (await readPage(new URL('/products.json?limit=30', url), signal, 0, true)).html; } catch { /* No public product list. */ }
+    }
+    offers.unshift(...productOffers(home.html, home.url, checkedAt, shopify));
     if (/id=["']oracle-cc["']/i.test(home.html)) {
       const contentUrl = new URL(`/ccstore/v1/pages/${url.pathname === '/' ? 'home' : encodeURIComponent(url.pathname.slice(1))}`, url);
       try {
         const content = await readPage(contentUrl, signal, 0, true);
         offers.push(...websiteOffers(content.html, content.url, home.url, checkedAt, true));
-        // Plan cards: the home page's own plan listing, with names and prices as published.
-        const listing = planListing(content.html);
-        if (listing) {
-          try {
-            const fields = 'items.id,items.displayName,items.x_nameHomeB2C,items.x_homeDescription,items.x_precoNormativa,items.route,items.active';
-            const list = await readPage(new URL(`/ccstore/v1/products?categoryId=${encodeURIComponent(listing.collectionId)}&fields=${fields}&limit=12`, url), signal, 0, true);
-            offers.unshift(...planOffers(list.html, listing, list.url, home.url, checkedAt));
-          } catch { /* No readable plan listing: the other published offers still apply. */ }
-        }
+        // Plan cards: the home page's own plan listings (consumer first), names and prices as published.
+        const plans = await Promise.allSettled(planListings(content.html).map(async (listing) => {
+          const list = await readPage(new URL(plansUrl(listing, url.origin)), signal, 0, true);
+          return planOffers(list.html, listing, list.url, home.url, checkedAt);
+        }));
+        offers.unshift(...plans.flatMap((r) => r.status === 'fulfilled' ? r.value : []));
         home = { url: home.url, html: commercePageHtml(content.html) };
         const text = pageText(home.html);
         if (text.length >= 120) sources.push({ url: content.url, text });
@@ -151,7 +154,7 @@ async function readWebsite(website: string | undefined): Promise<BusinessContext
     for (const result of extra) if (result.status === 'fulfilled') offers.push(...websiteOffers(result.value.html, result.value.url, result.value.url, checkedAt));
     sources.push(...[...(sources.length ? [] : [home]), ...extra.flatMap((x) => x.status === 'fulfilled' ? [x.value] : [])].map((p) => ({ url: p.url, text: pageText(p.html) })).filter((p) => p.text.length >= 120));
     if (!sources.length) throw new Error('No readable business content.');
-    return { ...base, status: 'ready', sources, offers: [...new Map(offers.map((offer) => [offer.id, offer])).values()].slice(0, 8), message: 'Official website content retrieved. Recommendations combine this context with report evidence; proposed actions need validation.' };
+    return { ...base, status: 'ready', sources, offers: [...new Map(offers.map((offer) => [offer.id, offer])).values()].slice(0, 16), message: 'Official website content retrieved. Recommendations combine this context with report evidence; proposed actions need validation.' };
   } catch {
     return { ...base, status: 'unavailable', message: 'The official website could not be read. Recommendations use report data only. Check the URL or try again later.' };
   }

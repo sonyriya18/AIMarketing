@@ -32,7 +32,7 @@ export function withWebsiteOffers(template: AmilTemplate, chosen: WebsiteOffer[]
       planCardsCheckedAt: plans[0]!.checkedAt,
       planCards: plans.map((o) => ({ name: o.title, url: o.landingUrl, coverage: o.plan!.coverage, features: o.plan!.features, procedures: o.plan!.procedures, priceFrom: o.plan!.priceFrom, price: o.plan!.price, pricePer: o.plan!.pricePer, payments: o.plan!.payments, button: o.plan!.button })),
     } : {}),
-    ctaText: plans.length && !others.length ? 'View plan details and eligibility' : 'View offer and eligibility', ctaLink: 'WEBSITE_OFFER',
+    ctaText: plans.length && !others.length ? (plans.every((o) => o.plan!.group === 'Products') ? 'View these products' : 'View plan details and eligibility') : 'View offer and eligibility', ctaLink: 'WEBSITE_OFFER',
     cta2Text: email.ctaText, cta2Link: email.ctaLink,
     legal: `${email.legal} Published ${offers.length > 1 ? 'offers' : 'offer'}: ${published}. Retrieved ${offers[0]!.checkedAt.slice(0, 10)}. Eligibility, availability and full terms must be checked on the official website before launch.`.slice(0, 4000),
   } };

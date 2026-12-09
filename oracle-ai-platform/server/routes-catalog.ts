@@ -10,20 +10,62 @@ import { HttpError, audit } from "./security";
 import { buildCatalog, fetchFeed, fetchWebsiteOffers, parseFeed, responsysCsv } from "./catalog-feed";
 import { isStale, type Catalog } from "../shared/products";
 import type { Brand } from "../shared/clients";
+import { readWebsiteCatalog } from "./website-catalog";
 
 const EMPTY: Catalog = { feed: null, products: [], offers: [], checkedAt: null, skipped: 0, categories: [] };
 
-// The product catalogue is optional and off unless SHOP_FEED=on. While it is off, no screen or
-// application sees a catalogue (an earlier upload stays stored but unused).
+// The shop-feed catalogue is optional and off unless SHOP_FEED=on. While it is off, the screens
+// use the official website instead: its plans (with published prices), products or brand pages,
+// read automatically and kept for a few hours. An earlier upload stays stored but unused.
 let enabled = false;
 export const shopFeedEnabled = () => enabled;
+/** Website catalogues are read again after this many hours. */
+const WEBSITE_HOURS = 6;
 
-export async function loadCatalog(db: Database, workspaceId: string): Promise<Catalog> {
-  if (!enabled) return EMPTY;
+async function stored(db: Database, workspaceId: string): Promise<Catalog | null> {
   return db.tenant(workspaceId, async (tx) => {
     const r = await tx.query("SELECT data FROM catalogs WHERE workspace_id=$1", [workspaceId]);
-    return (r.rows[0]?.data as Catalog) || EMPTY;
+    return (r.rows[0]?.data as Catalog) || null;
   });
+}
+
+export async function loadCatalog(db: Database, workspaceId: string): Promise<Catalog> {
+  const data = await stored(db, workspaceId);
+  if (enabled) return data || EMPTY;
+  return data?.feed?.kind === "website" ? data : memory.get(workspaceId) || EMPTY;
+}
+
+const memory = new Map<string, Catalog>();
+const reading = new Map<string, Promise<Catalog>>();
+
+/** The official website as a catalogue (stored for a few hours; never replaces an uploaded catalogue). */
+export async function websiteCatalog(db: Database, workspaceId: string, userId: string, refresh = false): Promise<Catalog> {
+  const current = await stored(db, workspaceId);
+  const own = current?.feed?.kind === "website" ? current : memory.get(workspaceId) || null;
+  const fresh = own?.checkedAt && Date.now() - Date.parse(own.checkedAt) < WEBSITE_HOURS * 3600_000;
+  if (own && fresh && !refresh) return own;
+  const brand = await brandOf(db, workspaceId);
+  if (!brand.website) return own || EMPTY;
+  if (!reading.has(workspaceId))
+    reading.set(
+      workspaceId,
+      (async () => {
+        try {
+          const catalog = await readWebsiteCatalog(brand.website!);
+          if (!current || current.feed?.kind === "website") await save(db, workspaceId, userId, catalog, "catalog.website_read");
+          else memory.set(workspaceId, catalog);
+          return catalog;
+        } catch {
+          // Unreadable right now: keep what we had, and do not try again on every screen for a while.
+          const keep = own || { ...EMPTY, feed: { kind: "website" as const, url: brand.website }, checkedAt: new Date().toISOString() };
+          if (!own) memory.set(workspaceId, keep);
+          return keep;
+        } finally {
+          reading.delete(workspaceId);
+        }
+      })(),
+    );
+  return reading.get(workspaceId)!;
 }
 
 async function save(db: Database, workspaceId: string, userId: string, catalog: Catalog, event: string) {
@@ -66,8 +108,19 @@ export function catalogView(c: Catalog, full = true) {
 export function registerCatalog(api: express.Router, db: Database, cfg: Config) {
   enabled = cfg.shopFeed;
   if (!enabled) {
+    // Website mode: plans, products or brand pages published on the official website.
+    api.get(
+      "/catalog",
+      asyncRoute(async (req, res) => {
+        const c = requireWorkspace(req);
+        const cat = await websiteCatalog(db, c.workspaceId, c.userId, req.query.refresh === "1");
+        if (!cat.products.length && !cat.offers.length)
+          return void res.status(404).json({ error: "No plans, products or brand pages were found on the official website." });
+        res.json(catalogView(cat, req.query.full !== "0"));
+      }),
+    );
     api.all(/^\/catalog(\/.*)?$/, (_req, res) => {
-      res.status(404).json({ error: "The product catalogue is turned off (SHOP_FEED=on turns it on)." });
+      res.status(404).json({ error: "The shop feed is turned off (SHOP_FEED=on turns it on)." });
     });
     return;
   }

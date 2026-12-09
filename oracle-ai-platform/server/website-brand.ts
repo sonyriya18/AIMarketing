@@ -11,6 +11,9 @@ import { detectIndustry } from "../shared/industry";
 
 const UA =
   "Mozilla/5.0 (compatible; CXMarketingHub/1.0; official business website reader)";
+/** Some websites only answer browsers; used as a second try after HTTP 403. */
+export const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const PAGE_LIMIT = 1_500_000;
 const LOGO_LIMIT = 200_000;
 
@@ -58,6 +61,7 @@ async function get(
   signal: AbortSignal,
   home: string,
   hops = 0,
+  ua = UA,
 ): Promise<Got> {
   checkWebsite(url.href);
   const all = await lookup(url.hostname, { family: 4, all: true });
@@ -70,7 +74,7 @@ async function get(
         signal,
         family: 4,
         headers: {
-          "User-Agent": UA,
+          "User-Agent": ua,
           Accept: accept,
           "Accept-Language": "en;q=0.9,*;q=0.5",
         },
@@ -84,7 +88,7 @@ async function get(
           // Logos may sit on a CDN; pages must stay on the business website.
           if (hops >= 4 || (accept.startsWith("text/html") && site(next.hostname) !== home))
             return reject(new Error("The website redirects elsewhere"));
-          get(next, accept, limit, signal, home, hops + 1).then(resolve, reject);
+          get(next, accept, limit, signal, home, hops + 1, ua).then(resolve, reject);
           return;
         }
         if (code !== 200) {

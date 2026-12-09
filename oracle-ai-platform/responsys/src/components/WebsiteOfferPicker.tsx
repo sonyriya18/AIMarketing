@@ -1,12 +1,13 @@
 import React from 'react';
-import { ALL_ELIGIBLE, PLAN_CARDS, offersForChoice, usableWebsiteOffer, type WebsiteOffer } from '../../shared/business/offers';
+import { ALL_ELIGIBLE, offersForChoice, planGroups, usableWebsiteOffer, type WebsiteOffer } from '../../shared/business/offers';
 
 export function WebsiteOfferPicker({ offers, strategy, selectedId, confirmed, loading, onSelect, onConfirm }: {
   offers: WebsiteOffer[]; strategy: string; selectedId: string; confirmed: boolean; loading: boolean;
   onSelect: (id: string) => void; onConfirm: (value: boolean) => void;
 }) {
   const usable = offers.filter((offer) => usableWebsiteOffer(offer, strategy));
-  const plans = usable.filter((offer) => offer.plan);
+  const groups = planGroups(offers, strategy);
+  const eligible = offersForChoice(offers, ALL_ELIGIBLE, strategy);
   const selected = offersForChoice(offers, selectedId, strategy);
   const value = selected.length ? selectedId : '';
   const first = selected[0];
@@ -16,9 +17,9 @@ export function WebsiteOfferPicker({ offers, strategy, selectedId, confirmed, lo
     <p className="mt-1 text-[#6b554d]">Offers are copied from the official website in their published language. No discount or performance uplift is assumed.</p>
     <select id="website-offer" value={value} onChange={(event) => onSelect(event.target.value)} className="mt-3 w-full rounded-lg border border-cyan-200 bg-white p-2">
       <option value="">Keep this campaign without an offer</option>
-      {plans.length > 0 && <option value={PLAN_CARDS}>Website plan cards ({Math.min(plans.length, 6)})</option>}
-      {usable.length > 1 && <option value={ALL_ELIGIBLE}>All eligible website offers ({Math.min(usable.length, 6)})</option>}
-      {offers.map((offer) => <option key={offer.id} value={offer.id} disabled={!usableWebsiteOffer(offer, strategy)}>{offer.title}{!usableWebsiteOffer(offer, strategy) ? offer.audience === 'members' && strategy === 'reengage' ? ' · members only; excluded for inactive prospects' : ' · refresh website research' : ''}</option>)}
+      {groups.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+      {eligible.length > 1 && <option value={ALL_ELIGIBLE}>All eligible website offers ({eligible.length})</option>}
+      {offers.map((offer) => <option key={offer.id} value={offer.id} disabled={!usableWebsiteOffer(offer, strategy)}>{offer.title}{offer.plan?.price ? ` · ${[offer.plan.priceFrom, offer.plan.price, offer.plan.pricePer].filter(Boolean).join(' ')}` : ''}{!usableWebsiteOffer(offer, strategy) ? offer.audience === 'members' && strategy !== 'retention' && strategy !== 'welcome' ? ' · members only; excluded for this audience' : strategy === 'retention' ? ' · not a member offer; excluded for current members' : ' · refresh website research' : ''}</option>)}
     </select>
     {!offers.length && <p className="mt-2">{loading ? 'Checking official website offers…' : 'No readable published offers were found. The campaign keeps its business guidance.'}</p>}
     {offers.length > 0 && !usable.length && <p className="mt-2">The retrieved offers do not match this audience or need refreshed research. This campaign keeps its business guidance.</p>}

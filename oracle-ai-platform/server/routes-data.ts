@@ -110,10 +110,11 @@ export async function approvedDocuments(
     const w = await tx.query("SELECT name,brand FROM workspaces WHERE id=$1", [
       workspace,
     ]);
-    const cat = shopFeedEnabled()
-      ? await tx.query("SELECT data FROM catalogs WHERE workspace_id=$1", [workspace])
-      : { rows: [] as any[] };
-    const shop = cat.rows[0]?.data ? catalogDocument(cat.rows[0].data, w.rows[0]?.brand?.displayName || w.rows[0]?.name) : null;
+    // The shop feed (SHOP_FEED=on), or else the catalogue read from the official website.
+    const cat = await tx.query("SELECT data FROM catalogs WHERE workspace_id=$1", [workspace]);
+    const data = cat.rows[0]?.data;
+    const usable = data && (shopFeedEnabled() || data.feed?.kind === "website");
+    const shop = usable ? catalogDocument(data, w.rows[0]?.brand?.displayName || w.rows[0]?.name) : null;
     return [...k.rows, ...clientDocuments(w.rows[0]?.name, w.rows[0]?.brand), ...(shop ? [shop] : [])];
   });
 }

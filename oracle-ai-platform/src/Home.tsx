@@ -356,8 +356,10 @@ export function Home({
   onProvider: () => void;
 }) {
   const rStatus = useResponsysStatus(session.products.includes("responsys"));
-  // The product catalogue is optional (SHOP_FEED=on); while it is off the panel is not shown.
-  const shopOn = !!useCatalog(false).data;
+  // The product catalogue panel is for a shop feed (SHOP_FEED=on). Without one, the catalogue read
+  // from the official website is used in the apps, but there is no panel on the Home page.
+  const homeCatalog = useCatalog(false).data;
+  const shopOn = !!homeCatalog && homeCatalog.feed?.kind !== "website";
   const [home, setHome] = useState<any>(null),
     [error, setError] = useState<unknown>(null),
     [question, setQuestion] = useState(""),
