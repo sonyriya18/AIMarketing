@@ -337,6 +337,123 @@ export function clientEvent(brand: Brand, name: string) {
   return packFor(brand)?.events[name] || name;
 }
 
+/**
+ * The client's logo for the sample emails. A platform logo stays a short "/brand/…" path (the
+ * preview shows it from this platform without loading remote images); a small embedded logo is
+ * kept; anything else gives a text header with the name, so the email never shows a broken image.
+ * Imported text fields are limited to 20,000 characters, so a large embedded logo is not used.
+ */
+function logoImage(brand: Brand): string | null {
+  const src = brand.logos?.onDark || brand.logos?.primary || "";
+  if (/^\/brand\/[a-z0-9-]+\.(svg|png)$/i.test(src)) return src;
+  if (/^data:image\//i.test(src) && src.length < 6000) return src;
+  return null;
+}
+const escAttr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/**
+ * Sample emails dressed as the client's own: the placeholder banner becomes a header in the client's
+ * colour with its logo, headings and buttons use the client colour, and the footer links to the
+ * official website. The words and numbers stay as in the sample (still labelled synthetic).
+ */
+export function brandSampleEmail(html: string, brand: Brand, logo: string | null): string {
+  const color = /^#[0-9a-f]{6}$/i.test(brand.color || "") ? brand.color! : "#1d1d1f";
+  const name = escAttr(brand.displayName || "Your brand");
+  const site = brand.website && /^https:\/\//i.test(brand.website) ? brand.website : "";
+  const header = `<div style="background:${color};padding:22px 16px;text-align:center;border-radius:6px 6px 0 0">${
+    logo ? `<img src="${escAttr(logo)}" alt="${name}" style="height:40px;width:auto;max-width:220px">` : `<span style="color:#fff;font-size:20px;font-weight:bold">${name}</span>`
+  }</div>`;
+  let out = html.replace(/<img\b[^>]*src="https:\/\/cdn\.example\.test\/[^"]*"[^>]*>/i, header);
+  if (out === html) out = out.replace(/(<div style="max-width:600px[^>]*>)/i, `$1${header}`);
+  out = out
+    .replace(/(<h1 style="[^"]*color:)#1d1d1f/gi, `$1${color}`)
+    .replace(/background:#c74634/gi, `background:${color}`)
+    .replace(/<h1 style="/i, '<h1 style="margin-top:20px;')
+    .replace(/https?:\/\/example\.test\/unsubscribe/gi, "#unsubscribe");
+  if (site)
+    out = out.replace(
+      /(Synthetic example\.)/i,
+      `${name} · <a href="${escAttr(site)}" style="color:#888">${escAttr(new URL(site).hostname.replace(/^www\./, ""))}</a> · $1`,
+    );
+  return out;
+}
+
+// Sample places by country: [state code, city].
+const SAMPLE_PLACES: Record<string, [string, string][]> = {
+  AU: [["NSW", "Sydney"], ["VIC", "Melbourne"], ["QLD", "Brisbane"], ["WA", "Perth"], ["SA", "Adelaide"], ["NSW", "Newcastle"]],
+  NZ: [["AUK", "Auckland"], ["WGN", "Wellington"], ["CAN", "Christchurch"]],
+  BR: [["SP", "São Paulo"], ["RJ", "Rio de Janeiro"], ["SP", "Campinas"], ["MG", "Belo Horizonte"], ["RJ", "Niterói"]],
+  US: [["NY", "New York"], ["CA", "Los Angeles"], ["TX", "Austin"], ["IL", "Chicago"]],
+  GB: [["ENG", "London"], ["ENG", "Manchester"], ["SCT", "Edinburgh"]],
+  IN: [["MH", "Mumbai"], ["KA", "Bengaluru"], ["DL", "Delhi"]],
+  CA: [["ON", "Toronto"], ["BC", "Vancouver"]],
+  SG: [["SG", "Singapore"]],
+};
+
+/**
+ * Sample profile details an audience can be built on: place, consent (copied from the consent
+ * records), customer status, purchase and website-visit dates. All synthetic and deterministic:
+ * the same person gets the same details on every load.
+ */
+function profileDetails(records: Rec[], brand: Brand): Rec[] {
+  const consent = new Map<string, Record<string, string>>();
+  for (const r of records)
+    if (r.type === "consent" && r.masterId && r.purpose === "marketing") {
+      const c = consent.get(r.masterId) || {};
+      c[r.channel] = r.status === "granted" ? "granted" : "denied";
+      consent.set(r.masterId, c);
+    }
+  const dates = records
+    .filter((r) => r.type === "profile" && typeof r.updatedAt === "string")
+    .map((r) => Date.parse(r.updatedAt))
+    .filter((n) => !Number.isNaN(n));
+  if (!dates.length) return records;
+  const ref = Math.max(...dates);
+  const day = (n: number) => new Date(ref - n * 86_400_000).toISOString().slice(0, 10);
+  const members = brand.template === "amil-dental" || brand.industry === "health" || brand.industry === "insurance";
+  const words = members
+    ? { now: "member", new: "prospect", old: "former member" }
+    : { now: "customer", new: "prospect", old: "lapsed customer" };
+  const pageTypes =
+    brand.template === "amil-dental"
+      ? ["plan", "news", "page", "plan", "offer"]
+      : brand.template === "endeavour-group" || brand.sector === "liquor_retail"
+        ? ["news", "brand", "page", "brand", "news"]
+        : ["product", "news", "page", "offer", "plan", "brand"];
+  const alcohol = brand.template === "endeavour-group" || brand.sector === "liquor_retail";
+  return records.map((r) => {
+    if (r.type !== "profile") return r;
+    const key = String(r.masterId || r.id);
+    const n = Number(key.replace(/\D/g, "")) || 0;
+    const out: Rec = { ...r };
+    const places = SAMPLE_PLACES[r.country as string];
+    if (places) {
+      const [state, city] = places[n % places.length]!;
+      out.state = state;
+      out.city = city;
+    }
+    const c = r.masterId ? consent.get(r.masterId) : undefined;
+    if (c?.email) out.emailConsent = c.email;
+    if (c?.sms) out.smsConsent = c.sms;
+    const k = n % 10;
+    out.customerStatus = k < 4 ? words.now : k < 8 ? words.new : words.old;
+    if (k < 4) {
+      out.customerSince = day(n % 3 === 0 ? n % 28 : 30 + ((n * 7) % 700));
+      out.lastPurchaseAt = day((n * 3) % 120);
+    } else if (k >= 8) {
+      out.customerSince = day(500 + ((n * 7) % 400));
+      out.lastPurchaseAt = day(380 + ((n * 11) % 200));
+    }
+    if (n % 5 !== 4) {
+      out.lastVisitAt = day((n * 5) % 60);
+      out.lastPageType = pageTypes[(n * 7) % pageTypes.length];
+    }
+    if (n % 3 === 0) out.lastOfferClickAt = day((n * 2) % 150);
+    if (alcohol) out.ageVerified = n % 7 === 6 ? "no" : "yes";
+    return out;
+  });
+}
+
 export function clientExample(
   records: Rec[],
   brand: Brand,
@@ -345,16 +462,19 @@ export function clientExample(
 ): Rec[] {
   const p = packFor(brand, productPaths);
   if (!p) return records;
+  const logo = logoImage(brand);
   const page = (v: unknown) =>
     typeof v === "string" && p.pages[v] ? p.pages[v] : v;
-  return records.map((r0) => {
+  const mapped = records.map((r0) => {
     const r: Rec = { ...r0 };
     if (r.id && p.names[r.id] && typeof r.name === "string")
       r.name = p.names[r.id];
     if (r.type === "asset" && p.subjects?.[r.id] && r.subject)
       r.subject = p.subjects[r.id];
-    if (typeof r.html === "string")
+    if (typeof r.html === "string") {
       for (const [a, b] of p.html) r.html = r.html.split(a).join(b);
+      r.html = brandSampleEmail(r.html, brand, logo);
+    }
     if ("page" in r) r.page = page(r.page);
     if ("firstPageUrl" in r) r.firstPageUrl = page(r.firstPageUrl);
     if (r.type === "tracking_spec" && p.tracking[r.id])
@@ -379,6 +499,7 @@ export function clientExample(
     if (r.type === "opportunity" && r.currency === "USD") r.currency = currency;
     return r;
   });
+  return profileDetails(mapped, brand);
 }
 
 /**

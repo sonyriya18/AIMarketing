@@ -32,6 +32,7 @@ import { api } from "./api";
 import { Button, Empty, ErrorBox, Field, Panel } from "./ui";
 import { ago, useCatalog, type CatalogData } from "./Catalog";
 import { ProductAudiences, ProductPages } from "./ProductInsights";
+import { FIELD_HELP, OPERATOR_HELP } from "../shared/audience-fields";
 import {
   PICK_LABEL,
   blockDrift,
@@ -280,6 +281,45 @@ const docKey = (doc: string) => {
   return doc.length + ":" + h;
 };
 
+const brandImageCache = new Map<string, string>();
+/** Platform logo files ("/brand/…") used in an email, as data URLs the preview frame can show. */
+function useBrandImages(html: string): Record<string, string> {
+  const paths = [
+    ...new Set(
+      [...html.matchAll(/<img\b[^>]*\bsrc="(\/brand\/[a-z0-9-]+\.(?:svg|png))"/gi)].map(
+        (m) => m[1]!,
+      ),
+    ),
+  ];
+  const [, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    for (const p of paths)
+      if (!brandImageCache.has(p))
+        fetch(p)
+          .then((r) => (r.ok ? r.blob() : Promise.reject()))
+          .then(
+            (b) =>
+              new Promise<string>((ok) => {
+                const fr = new FileReader();
+                fr.onload = () => ok(String(fr.result));
+                fr.readAsDataURL(b);
+              }),
+          )
+          .then((d) => {
+            brandImageCache.set(p, d);
+            if (live) setN((n) => n + 1);
+          })
+          .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [paths.join("|")]);
+  return Object.fromEntries(
+    paths.filter((p) => brandImageCache.has(p)).map((p) => [p, brandImageCache.get(p)!]),
+  );
+}
+
 export function EmailPreview({
   subject,
   preheader,
@@ -296,8 +336,16 @@ export function EmailPreview({
 }) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop"),
     [images, setImages] = useState(ownContent);
+  // Client logos bundled with this platform ("/brand/…") always show: they are our own files,
+  // not remote images that could track the reader. The sandboxed frame cannot load them itself,
+  // so they are read here and embedded.
+  const logos = useBrandImages(html);
+  const body = html.replace(
+    /(<img\b[^>]*\bsrc=")(\/brand\/[a-z0-9-]+\.(?:svg|png))"/gi,
+    (m, a: string, path: string) => (logos[path] ? `${a}${logos[path]}"` : m),
+  );
   const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data: ${images ? "https:" : ""}; font-src data:`;
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>body{margin:0;padding:12px;font-family:Arial,Helvetica,sans-serif}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`;
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>body{margin:0;padding:12px;font-family:Arial,Helvetica,sans-serif}img{max-width:100%;height:auto}</style></head><body>${body}</body></html>`;
   return (
     <div className="email-preview">
       <div className="preview-bar">
@@ -536,6 +584,7 @@ function PreviewTabs({
   previews: NonNullable<StudioEntity["previews"]>;
 }) {
   const [i, setI] = useState(0);
+  const client = useClientBrand();
   const p = previews[Math.min(i, previews.length - 1)]!;
   return (
     <>
@@ -552,7 +601,11 @@ function PreviewTabs({
           ))}
         </div>
       )}
-      <EmailPreview subject={p.subject} html={p.html} />
+      <EmailPreview
+        subject={p.subject}
+        html={p.html}
+        from={client.displayName || undefined}
+      />
     </>
   );
 }
@@ -2582,6 +2635,12 @@ export function AudienceBuilder({
       null,
     ),
     [problem, setProblem] = useState(""),
+    [examples, setExamples] = useState<Record<string, string[]>>({}),
+    [explain, setExplain] = useState<{
+      why: string[];
+      gaps: string[];
+      generator: string;
+    } | null>(null),
     [request, setRequest] = useState(""),
     [name, setName] = useState("New audience"),
     [busy, setBusy] = useState(false),
@@ -2619,6 +2678,13 @@ export function AudienceBuilder({
           );
           setFields(r.fields || {});
           setOperators(r.operators || []);
+          setExamples(r.examples || {});
+          if (body?.request)
+            setExplain({
+              why: r.assumptions || [],
+              gaps: r.unsupported || [],
+              generator: r.generator || "",
+            });
           if (r.ok) {
             setPreview(r.preview);
             setProblem(r.previewNote || "");
@@ -2635,7 +2701,11 @@ export function AudienceBuilder({
                       : String(c.value),
                 })),
               );
-              notify("AI built the conditions. Check them before saving.");
+              notify(
+                r.generator === "ai"
+                  ? "AI built the conditions. Check them before saving."
+                  : "Conditions filled in from the fields in your data. Check them before saving.",
+              );
             }
           } else {
             setPreview(null);
@@ -2698,7 +2768,7 @@ export function AudienceBuilder({
   return (
     <Panel
       title="Audience Builder"
-      subtitle="Describe who you want, see how many people match in this snapshot, and save it as a draft for review. Nothing is created in Unity."
+      subtitle="Describe who you want (or click an idea), see how many people match in this snapshot, and save it as a draft for review. Each condition is explained below. Nothing is created in Unity."
     >
       <div className="ai-line">
         <input
@@ -2793,7 +2863,16 @@ export function AudienceBuilder({
             <input
               aria-label="Value"
               value={c.value}
-              placeholder={c.operator === "in" ? "a, b, c" : "value"}
+              list={`aud-values-${i}`}
+              placeholder={
+                c.operator === "in"
+                  ? "a, b, c"
+                  : fields[c.field] === "date"
+                    ? "YYYY-MM-DD"
+                    : examples[c.field]?.length
+                      ? `e.g. ${examples[c.field]![0]}`
+                      : "value"
+              }
               onChange={(e) =>
                 setConds(
                   conds.map((x, j) =>
@@ -2803,6 +2882,13 @@ export function AudienceBuilder({
               }
             />
           )}
+          {!!examples[c.field]?.length && (
+            <datalist id={`aud-values-${i}`}>
+              {examples[c.field]!.map((v) => (
+                <option key={v} value={v} />
+              ))}
+            </datalist>
+          )}
           <button
             className="icon-button"
             aria-label="Remove condition"
@@ -2810,25 +2896,82 @@ export function AudienceBuilder({
           >
             <Trash2 size={14} />
           </button>
+          {FIELD_HELP[c.field] && (
+            <small className="muted cond-help">
+              {FIELD_HELP[c.field]}
+              {OPERATOR_HELP[c.operator]
+                ? ` · ${OP_LABEL[c.operator] || c.operator}: ${OPERATOR_HELP[c.operator]}.`
+                : ""}
+            </small>
+          )}
         </div>
       ))}
+      {explain && (explain.why.length > 0 || explain.gaps.length > 0) && (
+        <div className="audience-why" data-testid="audience-why">
+          <strong>
+            Why these conditions
+            {explain.generator === "ai" ? " (built by AI)" : ""}
+          </strong>
+          <ul>
+            {explain.why.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+          {explain.gaps.length > 0 && (
+            <p className="muted">
+              Not in this data, so not used: {explain.gaps.join("; ")}.
+            </p>
+          )}
+        </div>
+      )}
       <Button
         disabled={!fieldNames.length}
         onClick={() =>
           setConds([
             ...conds,
-            {
-              field: fieldNames.includes("country")
-                ? "country"
-                : fieldNames[0]!,
-              operator: "equals",
-              value: "",
-            },
+            fieldNames.includes("emailConsent") &&
+            !conds.some((c) => c.field === "emailConsent")
+              ? { field: "emailConsent", operator: "equals", value: "granted" }
+              : {
+                  field: fieldNames.includes("country")
+                    ? "country"
+                    : fieldNames[0]!,
+                  operator: "equals",
+                  value: examples.country?.[0] || "",
+                },
           ])
         }
       >
         <Plus size={14} /> Add condition
       </Button>
+      {fieldNames.length > 0 && (
+        <details className="field-guide" data-testid="field-guide">
+          <summary>Field guide: what you can use in a condition</summary>
+          <p className="muted">
+            A condition is field + rule + value, e.g. "state equals NSW" or
+            "lastPurchaseAt after 2026-08-01". All conditions must match when
+            the list says "all"; any one is enough with "any".
+          </p>
+          <table className="field-guide-table">
+            <tbody>
+              {fieldNames.map((f) => (
+                <tr key={f}>
+                  <th scope="row">{f}</th>
+                  <td>
+                    {FIELD_HELP[f] || `${fields[f]} field from your data.`}
+                    {examples[f]?.length ? (
+                      <small className="muted">
+                        {" "}
+                        Values in this data: {examples[f]!.join(", ")}
+                      </small>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
       <div className="audience-result">
         <div>
           <span className="kpi-label">People who match</span>

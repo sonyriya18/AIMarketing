@@ -243,9 +243,9 @@ Main tabs: Summary · AI Simulator · **Analyze Campaign / Nurture** · **Compar
 
 **Compare plans step:** when the website publishes plans, the template adds a "Compare plans" email two days after the first email, with the first listing's plan cards. *Why:* a prospect who has read the overview is ready to compare real plans and prices.
 
-### 6c. Eloqua AI Simulator: the pipeline chain
-**Inputs:** delivered emails (measured) and baseline click rate (measured). Then your assumptions: new click rate, click → form rate, form → opportunity rate, win rate, average deal value.
-**Formula:** extra clickers → extra form fills → extra opportunities → extra wins → **hypothetical revenue**.
+### 6c. Eloqua AI Simulator: the Pipeline planner
+**Four steps:** 1. goal (grow pipeline from a campaign / improve a nurture / reach more of the database) → 2. starting point, measured from the data (delivered, click rate, click-to-form, lead-to-MQL, lead-to-opportunity, win rate, average deal) → 3. changes to tick (subject lines, shorter forms, nurture, faster follow-up, late-stage content, more contacts) → 4. plan: Cautious / Expected / Ambitious, what moves it most, the Eloqua steps, and the A/B test size.
+**Chain:** clickers → leads → MQLs → opportunities → wins → **pipeline and revenue**. The manual calculator is still under "Manual calculator".
 
 **Worked example (example numbers):**
 - 10,000 delivered; the click rate improves from **2% to 3%** → **100 extra clickers**
@@ -290,9 +290,9 @@ One person across every linked record: merged fields, consent and audiences. **E
 A diagram of how source records join into one profile.
 > "If identity matching is weak, every audience is wrong. This shows the join quality."
 
-### 7e. Unity AI Simulator: the reach chain
-**Inputs (measured):** ready members, blocked only by fields, blocked only by consent, blocked by both. **Assumptions:** what share of missing fields you'll fix, and what share of consent you'll verify.
-**Result:** projected ready members and how many more people you can reach.
+### 7e. Unity AI Simulator: the Reach planner
+**Four steps:** 1. goal (launch to this audience / fix data / re-permission campaign) → 2. choose the audience: ready, blocked by fields, blocked by consent, blocked by both are measured → 3. fixes: complete missing fields (share), re-confirm consent (share) → 4. plan: reachable people and share of the audience in three cases, which fix adds most, the steps in Unity, and (optional) responses and value.
+**Result:** how many more people you can really reach, without counting assumed consent as consent.
 
 **Worked example (example numbers):**
 - Ready today: 30,000. Blocked only by missing fields: 8,000.
@@ -317,8 +317,9 @@ How visitors move between pages, and the pages with the highest bounce rate (amo
 **What to say:**
 > "The AI suggestions are labelled *proposals to test, not facts*. We measure the step again after each change. That's how a mature optimisation team works."
 
-### 8c. Infinity AI Simulator: the conversion chain
-**Formula:** extra conversions = sessions × (new rate − baseline rate); value = extra conversions × your value per conversion.
+### 8c. Infinity AI Simulator: the Conversion planner
+**Four steps:** 1. goal (fix drop-off / improve page experience / grow with traffic and personalisation) → 2. measured sessions and conversion rate (+ your value per conversion) → 3. fixes: biggest drop-off step, faster pages, clearer call to action, personalisation, more campaign traffic → 4. plan in three cases, what moves it most, the steps in Infinity, and **how many sessions (and days) the A/B test needs**.
+**Formula:** conversions = sessions × conversion rate; each fix lifts the rate by its relative %; value = conversions × your value per conversion.
 **Worked example (example numbers):** 20,000 sessions; conversion rises from **2.0% to 2.5%** → **100 extra conversions** × $80 average order → **$8,000 hypothetical value**.
 
 ---

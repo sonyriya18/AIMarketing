@@ -1,6 +1,7 @@
 // Oracle Eloqua module: campaign portfolio, activity-level engagement, nurture structure and
 // asset readiness. Identities stay distinct (campaign, asset, deployment, contact, activity);
 // records are never joined by display name.
+import { planResult } from "./plan-result";
 import Decimal from "decimal.js";
 import type { RecordData, Report, Source } from "../../shared/catalog";
 import {
@@ -1393,6 +1394,7 @@ function validateBatch(records: RecordData[]) {
 }
 
 function simulate(input: Record<string, unknown>): ScenarioResult {
+  if (input.mode === "plan") return planResult("eloqua", input);
   const n = (k: string, max?: number, optional = false) => {
     const v = D(input[k]);
     if (v === null && optional) return null;

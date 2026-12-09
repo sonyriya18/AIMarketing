@@ -35,11 +35,15 @@ export const EmailFrame: React.FC<{
     if (!doc || !win) return;
     win.scrollTo(0, scrollY.current);
     win.addEventListener('scroll', () => (scrollY.current = win.scrollY));
-    // Links never navigate inside the preview
+    // Links never navigate inside the preview; outside edit mode, web links open in a new tab.
     doc.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest('a');
-      if (a) e.preventDefault();
+      if (!a) return;
+      e.preventDefault();
+      const href = a.getAttribute('href') || '';
+      if (!editable && /^https:\/\//i.test(href)) window.open(href, '_blank', 'noopener,noreferrer');
     });
+    if (!editable) doc.querySelectorAll<HTMLAnchorElement>('a[href^="https://"]').forEach((a) => { a.title = `Opens ${a.href} (preview; in Responsys the link table decides)`; a.style.cursor = 'pointer'; });
     if (!editable) return;
     doc.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => {
       el.contentEditable = 'true';

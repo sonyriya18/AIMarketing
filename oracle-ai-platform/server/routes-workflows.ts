@@ -21,6 +21,7 @@ import {
   previewDefinition,
   OPERATORS,
 } from "./modules/unity";
+import { fieldExamples, ruleAudience } from "./modules/unity-audience";
 import {
   draftWithAI,
   hypothesesWithAI,
@@ -697,21 +698,37 @@ export function registerWorkflows(
       );
       const profiles = records.filter((r) => r.type === "profile");
       const fields = discoverFields(profiles);
+      const examples = fieldExamples(profiles, fields);
       let definition = v.definition,
-        ai: any = null;
+        ai: any = null,
+        generator = "manual";
       if (!definition && v.request) {
         requireWorkspace(req, true);
-        ai = await audienceWithAI(cfg, v.request, fields, OPERATORS);
+        // The rules first: they cover the audience cards and ideas exactly and explain each
+        // condition. AI handles what they cannot; the rules' partial answer is the fallback.
+        const rules = ruleAudience(v.request, fields, profiles);
+        if (rules && !rules.unsupported.length) {
+          ai = rules;
+          generator = "rule_based";
+        } else {
+          ai = await audienceWithAI(cfg, v.request, fields, OPERATORS).catch(() => null);
+          generator = "ai";
+          if (!ai && rules) {
+            ai = rules;
+            generator = "rule_based";
+          }
+        }
         if (!ai)
           return res.json({
             ok: false,
             generator: "rule_based",
             fields,
+            examples,
             operators: OPERATORS,
             error:
               cfg.aiProvider === "none"
-                ? "AI is not configured. Build the definition with the field and operator lists."
-                : "AI could not produce a valid definition. Build it with the field and operator lists.",
+                ? "These words do not match any field in this data, and AI is off. Pick a field, an operator and a value below (see the field guide)."
+                : "AI could not produce a valid definition. Pick a field, an operator and a value below (see the field guide).",
           });
         definition = ai.definition;
       }
@@ -720,7 +737,7 @@ export function registerWorkflows(
         const complete = dataset.metadata?.completeness !== "partial";
         res.json({
           ok: true,
-          generator: ai ? "ai" : "manual",
+          generator,
           definition: d,
           unsupported: ai?.unsupported || [],
           assumptions: ai?.assumptions || [],
@@ -729,12 +746,14 @@ export function registerWorkflows(
             ? undefined
             : "Preview withheld: the active profile snapshot is partial.",
           fields,
+          examples,
           operators: OPERATORS,
         });
       } catch (e) {
         res.json({
           ok: false,
-          generator: ai ? "ai" : "manual",
+          generator,
+          examples,
           error: (e as Error).message,
           fields,
           operators: OPERATORS,

@@ -6,7 +6,7 @@ import { RESPONSYS_FIELDS_SOURCE, type JourneyCampaign, type JourneyCondition, t
 import type { ContentPack } from '../content/packs';
 import type { Account } from '../lib/types';
 import type { AmilTemplate } from '../data/amilTemplates';
-import { buildEmailRpl, renderRpl } from '../utils/rplEngine';
+import { buildEmailRpl, previewLinkFor, renderRpl } from '../utils/rplEngine';
 import { EmailFrame } from './TemplatePreviews';
 
 function Conditions({ title, hint, rows, icon: Icon }: { title: string; hint: string; rows: JourneyCondition[]; icon: React.ElementType }) {
@@ -28,7 +28,7 @@ export function JourneyCampaigns({ flow, journey, account, pack, campaign, templ
   offerControl?: React.ReactNode;
 }) {
   const kit = useMemo(() => pack.brand(account), [pack, account]);
-  const preview = useMemo(() => template?.email ? renderRpl(buildEmailRpl(template.email, { mode: 'rpl', preferencesLink: true, brand: kit }), pack.profiles[0]!.data) : '', [template, pack, kit]);
+  const preview = useMemo(() => template?.email ? renderRpl(buildEmailRpl(template.email, { mode: 'rpl', preferencesLink: true, brand: kit }), pack.profiles[0]!.data, { linkFor: previewLinkFor(template.email, kit) }) : '', [template, pack, kit]);
   // Other accounts: template cards use the colours read from the account's own website.
   const cardStyle = journey.business === 'general' && kit.colors ? { background: `linear-gradient(90deg, ${kit.colors.primary}, ${kit.colors.accent})` } : undefined;
   const conditions = conditionObjects(flow, journey);

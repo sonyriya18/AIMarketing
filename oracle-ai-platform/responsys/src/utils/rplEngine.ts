@@ -36,6 +36,8 @@ export interface RenderOptions {
   linkMode?: 'href' | 'short';
   shortLinkDomain?: string;
   escape?: boolean;
+  /** Preview only: the web address a link-table name opens (Responsys uses its own link table). */
+  linkFor?: (name: string) => string | undefined;
 }
 
 function makeLookup(data: Record<string, string>) {
@@ -87,7 +89,7 @@ export function renderRpl(src: string, data: Record<string, string>, opts: Rende
   }
 
   s = s.replace(/\$\{\s*clickthrough\(\s*['"]([^'"]+)['"][^)]*\)\s*\}/g, (_m, name: string) =>
-    linkMode === 'short' ? `${opts.shortLinkDomain ?? DEFAULT_BRAND.shortLinkDomain}/${shortHash(name)}` : `#${name}`
+    linkMode === 'short' ? `${opts.shortLinkDomain ?? DEFAULT_BRAND.shortLinkDomain}/${shortHash(name)}` : escapeHtml(opts.linkFor?.(name) ?? `#${name}`)
   );
 
   s = s.replace(/\$\{\s*([\w.]+)\s*(?:!\s*"([^"]*)")?\s*!?\s*\}/g, (_m, name: string, def?: string) => {
@@ -97,6 +99,18 @@ export function renderRpl(src: string, data: Record<string, string>, opts: Rende
     return escape ? escapeHtml(v) : v;
   });
   return s;
+}
+
+/**
+ * Where each link-table name goes in the preview: the published website offer or card page for
+ * WEBSITE_OFFER, and the client's official website for every other link. In Responsys the link
+ * table decides; this only lets people click through the preview.
+ */
+export function previewLinkFor(email: Pick<EmailContent, 'planCards' | 'legal'>, brand?: { domain?: string } | null): (name: string) => string | undefined {
+  const site = brand?.domain ? `https://${brand.domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/` : undefined;
+  const offer = email.planCards?.find((p) => /^https:\/\//i.test(p.url))?.url
+    ?? (email.legal || '').match(/Published offers?: [^]*?(https:\/\/[^\s;]+)/)?.[1]?.replace(/[.,)]+$/, '');
+  return (name) => (name === 'WEBSITE_OFFER' ? offer ?? site : site);
 }
 
 /* ------------------------------------------------------------------ */

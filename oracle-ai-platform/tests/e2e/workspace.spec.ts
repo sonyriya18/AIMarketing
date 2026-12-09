@@ -262,6 +262,8 @@ test("Eloqua: upload → assess → analyze → compare → simulate → Ask AI 
     page.getByText(/No winner declared|unlikely to be chance/),
   ).toBeVisible();
   await nav("AI Simulator").click();
+  await expect(page.getByTestId("planner")).toBeVisible();
+  await page.getByText("Manual calculator: enter every number yourself").click();
   await expect(page.getByLabel("Delivered emails (measured)")).not.toHaveValue(
     "",
   );
@@ -372,6 +374,8 @@ test("Unity: readiness, overlap, audience draft, investigation and persistence",
   ).toBeVisible();
   await expect(page.getByText("|A ∩ B| / |A ∪ B| × 100")).toBeVisible();
   await nav("AI Simulator").click();
+  await expect(page.getByTestId("planner")).toBeVisible();
+  await page.getByText("Manual calculator: enter every number yourself").click();
   await page
     .getByLabel("Audience (for measured readiness inputs)")
     .selectOption({ label: "Newsletter audience (synthetic)" });
@@ -492,6 +496,8 @@ test("Infinity: journey, tracking quality, cohorts, scenario and persistence", a
     page.getByRole("heading", { name: "Side-by-side assessment" }),
   ).toBeVisible();
   await nav("AI Simulator").click();
+  await expect(page.getByTestId("planner")).toBeVisible();
+  await page.getByText("Manual calculator: enter every number yourself").click();
   await page.getByLabel("Baseline session conversion rate (%)").fill("2");
   await page.getByLabel("Assumed conversion rate after change (%)").fill("3");
   await page

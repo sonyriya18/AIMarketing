@@ -666,7 +666,21 @@ describe.sequential("Unity and Infinity journeys through the API", () => {
         request: "US customers with an email",
       })
       .expect(200);
-    expect(nl.body).toMatchObject({ ok: false, generator: "rule_based" });
+    // Without AI the rules map the words to the tenant's own fields and explain each one.
+    expect(nl.body).toMatchObject({ ok: true, generator: "rule_based" });
+    expect(nl.body.definition.conditions).toEqual(
+      expect.arrayContaining([
+        { field: "email", operator: "is_present" },
+        { field: "country", operator: "equals", value: "US" },
+      ]),
+    );
+    expect(nl.body.assumptions.length).toBeGreaterThan(0);
+    const vague = await as("adminA")
+      .post(`/sources/${unitySrc}/audience/validate`, {
+        request: "people who like hiking",
+      })
+      .expect(200);
+    expect(vague.body).toMatchObject({ ok: false, generator: "rule_based" });
   });
   it("assesses an Infinity journey with explicit steps, window and identity", async () => {
     await as("adminB")

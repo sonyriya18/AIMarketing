@@ -1,7 +1,7 @@
 {
  "created": "2026-12-07T12:24:03.751Z",
  "protectedDir": "AIMarketing",
- "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content, Period dates, and website colours, logo, industry journeys and strategies for Other accounts on 2026-12-08 at the user's request, plus products and offers from the company's online shop on 2026-12-09 at the user's request and website plan cards in the AI Simulator on 2026-12-09 at the user's request and website plans and products for all accounts (Final-20) and website page cards for every account (Final-21) (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
+ "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content, Period dates, and website colours, logo, industry journeys and strategies for Other accounts on 2026-12-08 at the user's request, plus products and offers from the company's online shop on 2026-12-09 at the user's request and website plan cards in the AI Simulator on 2026-12-09 at the user's request and website plans and products for all accounts (Final-20) and website page cards for every account (Final-21) and working preview buttons (Final-23) (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
  "excludedDirs": [
   "node_modules",
   ".git",
@@ -621,8 +621,8 @@
   },
   {
    "path": "src/components/CampaignBuilder.tsx",
-   "bytes": 67264,
-   "sha256": "228cac1d04a46ebe7247410f1494b859b493d93826ffa0328cd3426fd2ad8fb7"
+   "bytes": 67366,
+   "sha256": "09c741fec6f66a35197deee01d972338908e6663fd12375dcc538e9a6a45bf53"
   },
   {
    "path": "src/components/ComparativeBattlecard.tsx",
@@ -656,8 +656,8 @@
   },
   {
    "path": "src/components/JourneyCampaigns.tsx",
-   "bytes": 9332,
-   "sha256": "a415ca692f3fe68ad156c934df8809024905d9f7da3959e9350d7089aca6907d"
+   "bytes": 9398,
+   "sha256": "d3ba6f51649fc3a05ced177fc2bca4ae6f264fc514d51364e6f97f389261f011"
   },
   {
    "path": "src/components/NewCampaignModal.tsx",
@@ -681,8 +681,8 @@
   },
   {
    "path": "src/components/TemplatePreviews.tsx",
-   "bytes": 11511,
-   "sha256": "8ec4b67ef1e681fdd24258e0e08893013e371f391ac223ec95cd8dec8af295b7"
+   "bytes": 11933,
+   "sha256": "089b7ec5b73f58358c3011249ed25ca54b95fcc01c97193a0ae6e07ba254b202"
   },
   {
    "path": "src/components/UploadExport.tsx",
@@ -806,8 +806,8 @@
   },
   {
    "path": "src/utils/rplEngine.ts",
-   "bytes": 30859,
-   "sha256": "90e21e076790f330080bdeac76588552dcd2b48e26192fd5523a9295c0806c40"
+   "bytes": 31850,
+   "sha256": "59968c4a3122214a3abda2a3ea3dc82db0a456a26159404fde973fd934265678"
   },
   {
    "path": "tests/contract/responsys.test.ts",
@@ -956,8 +956,8 @@
   },
   {
    "path": "tests/unit/website-pages.test.ts",
-   "sha256": "8fb7859574a06d4967c0c6cb68bcbd2db5c66bb52180da41c64d1d42ca6a3ef4",
-   "bytes": 5527
+   "sha256": "5130243c4f867c75c56df51f4419161dd669ee9b607ab3f69392c95079afe137",
+   "bytes": 6494
   },
   {
    "path": "tests/unit/website-plans.test.ts",

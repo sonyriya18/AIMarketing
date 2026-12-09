@@ -2749,6 +2749,46 @@ button.link.small {
 .cond-row input {
   min-width: 140px;
 }
+.cond-row .cond-help {
+  flex-basis: 100%;
+  margin-top: -2px;
+}
+.audience-why {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.audience-why ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.audience-why li {
+  margin: 2px 0;
+}
+.field-guide {
+  margin: 12px 0;
+}
+.field-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.field-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+.field-guide-table th,
+.field-guide-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 8px;
+  border-top: 1px solid var(--border);
+}
+.field-guide-table th {
+  white-space: nowrap;
+  font-weight: 600;
+}
 .audience-result {
   display: flex;
   flex-wrap: wrap;
@@ -3288,3 +3328,178 @@ label.button.disabled { opacity: 0.5; cursor: not-allowed; }
 .product-audiences { margin: 14px 0; }
 .product-audiences .builder-h { display: flex; align-items: center; gap: 6px; }
 @media (max-width: 700px) { .catalog-kpis.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* AI Simulator: guided planners */
+.planner .panel-title p {
+  max-width: 900px;
+}
+.planner-about {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.planner-about ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.planner-about li {
+  margin: 3px 0;
+}
+.planner-goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.planner-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.planner-goal small {
+  color: var(--muted);
+}
+.planner-goal.active {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.planner-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.tag-measured,
+.tag-own {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.tag-measured {
+  background: #e8f5ee;
+  color: #1d6b3f;
+}
+.tag-own {
+  background: #f1f2f5;
+  color: var(--muted);
+}
+.planner-levers {
+  display: grid;
+  gap: 8px;
+}
+.planner-lever {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.planner-lever.on {
+  border-color: #9aa1ad;
+}
+.planner-lever-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.planner-lever-value input {
+  width: 72px;
+}
+.planner-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+.planner-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.planner-table th,
+.planner-table td {
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+.planner-table th[scope="row"],
+.planner-table thead th:first-child {
+  text-align: left;
+}
+.planner-table tr.headline {
+  font-weight: 700;
+}
+.planner-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.planner-target {
+  max-width: 420px;
+  margin-top: 14px;
+}
+.planner-impact,
+.planner-actions {
+  margin-top: 16px;
+}
+.planner-impact h3,
+.planner-actions h3 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+.impact-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.2fr) minmax(80px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin: 5px 0;
+}
+.impact-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: #f1f2f5;
+  overflow: hidden;
+}
+.impact-bar span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  border-radius: 999px;
+}
+.planner-actions ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.planner-actions li {
+  margin: 5px 0;
+}
+.planner-test {
+  margin: 14px 0;
+}
+.manual-calc {
+  margin: 18px 0;
+}
+.manual-calc > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+@media (max-width: 760px) {
+  .planner-about {
+    grid-template-columns: 1fr;
+  }
+}

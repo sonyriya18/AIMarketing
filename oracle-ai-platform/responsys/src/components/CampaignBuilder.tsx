@@ -12,7 +12,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AmilTemplate, CampaignTopic, EmailContent, HighlightType, PushContent, TemplateChannel } from '../data/amilTemplates';
 import { TOPIC_LABEL } from '../data/amilTemplates';
-import { THEMES, buildEmailRpl, buildPushJson, removeAccents, renderRpl, smsStats } from '../utils/rplEngine';
+import { THEMES, buildEmailRpl, buildPushJson, removeAccents, renderRpl, smsStats, previewLinkFor } from '../utils/rplEngine';
 import { EmailFrame, PushDesktop, PushMobile, SmsPhone, PhoneShell } from './TemplatePreviews';
 import { packFor, rankPackTemplates, type ContentPack } from '../content/packs';
 import type { Account, AccountProfile, DraftContent, LocalValidation } from '../lib/types';
@@ -148,8 +148,8 @@ export const CampaignBuilder: React.FC<{ input: BuilderInput; canEdit: boolean; 
   const generatedRpl = useMemo(() => buildEmailRpl(email, { mode: 'rpl', preferencesLink: prefsLink, comment, brand }), [email, prefsLink, comment, brand]);
   const rplSource = customCode ?? generatedRpl;
   const previewHtml = useMemo(() => {
-    if (customCode !== null) return renderRpl(customCode, data);
-    return renderRpl(buildEmailRpl(email, { mode: 'edit', data, preferencesLink: prefsLink, brand }), data);
+    if (customCode !== null) return renderRpl(customCode, data, { linkFor: previewLinkFor(email, brand) });
+    return renderRpl(buildEmailRpl(email, { mode: 'edit', data, preferencesLink: prefsLink, brand }), data, { linkFor: previewLinkFor(email, brand) });
   }, [customCode, email, data, prefsLink, brand]);
 
   const setEmailField = (path: string, value: string) => {

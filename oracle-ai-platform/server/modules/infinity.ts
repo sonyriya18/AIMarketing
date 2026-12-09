@@ -1,6 +1,7 @@
 // Oracle Infinity module. Two data modes that are never mixed into one total:
 //  - report mode: saved-report rows plus a manifest (aggregates; no paths can be built from them)
 //  - event mode: timestamped events (ordered journeys, tracking quality, volume history)
+import { planResult } from "./plan-result";
 import Decimal from "decimal.js";
 import type { RecordData, Report, Source } from "../../shared/catalog";
 import {
@@ -1149,6 +1150,7 @@ function validateBatch(records: RecordData[]) {
 }
 
 function simulate(input: Record<string, unknown>): ScenarioResult {
+  if (input.mode === "plan") return planResult("infinity", input);
   const n = (k: string, max?: number, optional = false) => {
     const v = D(input[k]);
     if (v === null && optional) return null;

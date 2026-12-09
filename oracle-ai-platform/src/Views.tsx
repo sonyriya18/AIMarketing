@@ -17,6 +17,7 @@ import { useClientBrand } from "./Brand";
 import { CLIENT_QUESTIONS } from "../shared/clients";
 import { industryProfile, named } from "../shared/industry";
 import { api } from "./api";
+import { Planner } from "./Planner";
 import { ChartView } from "./Charts";
 import {
   Button,
@@ -559,23 +560,23 @@ function AiInsights({ report, h }: { report: Report; h: FindingHandlers }) {
             {data.statements
               .slice(0, showAll ? 6 : 3)
               .map((st: any, i: number) => (
-              <li key={i} className={"kind-" + st.kind}>
-                {st.kind !== "recommendation" && (
-                  <span className="badge">{st.kind}</span>
-                )}
-                <p>{st.text}</p>
-                <div className="citations">
-                  {st.metricIds.map((id: string) => {
-                    const m = metric(id);
-                    return m ? (
-                      <span key={id}>
-                        {m.label}: {value(m)}
-                      </span>
-                    ) : null;
-                  })}
-                </div>
-              </li>
-            ))}
+                <li key={i} className={"kind-" + st.kind}>
+                  {st.kind !== "recommendation" && (
+                    <span className="badge">{st.kind}</span>
+                  )}
+                  <p>{st.text}</p>
+                  <div className="citations">
+                    {st.metricIds.map((id: string) => {
+                      const m = metric(id);
+                      return m ? (
+                        <span key={id}>
+                          {m.label}: {value(m)}
+                        </span>
+                      ) : null;
+                    })}
+                  </div>
+                </li>
+              ))}
           </ul>
           {(h.onAsk || data.statements.length > 3) && (
             <div className="button-row">
@@ -1391,211 +1392,236 @@ export function Simulator({
     setInputs(init);
   }, [dict, base.id]);
   const cands = report.candidates?.analyze || [];
+  const reload = () =>
+    api<any[]>("/sources/" + report.sourceId + "/scenarios")
+      .then(setHistory)
+      .catch(setError);
   return (
-    <div className="two-column">
-      <Panel
-        title="Explore a planning scenario"
-        subtitle="Measured values come from the snapshot; everything else is your assumption. A scenario never changes Oracle data and is never shown as an observed result."
-      >
-        {report.app !== "infinity" && cands.length > 0 && (
-          <div className="form-row">
-            <Field
-              label={
-                report.app === "unity"
-                  ? "Audience (for measured readiness inputs)"
-                  : "Scope (optional)"
-              }
-            >
-              <select value={scope} onChange={(e) => setScope(e.target.value)}>
-                <option value="">Whole snapshot</option>
-                {cands.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Button
-              disabled={!scope}
-              onClick={async () => {
+    <>
+      {["eloqua", "unity", "infinity"].includes(report.app) && (
+        <Planner
+          report={report}
+          source={source}
+          canWrite={canWrite}
+          onSaved={reload}
+        />
+      )}
+      <details className="manual-calc">
+        <summary>Manual calculator: enter every number yourself</summary>
+        <div className="two-column">
+          <Panel
+            title="Explore a planning scenario"
+            subtitle="Measured values come from the snapshot; everything else is your assumption. A scenario never changes Oracle data and is never shown as an observed result."
+          >
+            {report.app !== "infinity" && cands.length > 0 && (
+              <div className="form-row">
+                <Field
+                  label={
+                    report.app === "unity"
+                      ? "Audience (for measured readiness inputs)"
+                      : "Scope (optional)"
+                  }
+                >
+                  <select
+                    value={scope}
+                    onChange={(e) => setScope(e.target.value)}
+                  >
+                    <option value="">Whole snapshot</option>
+                    {cands.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Button
+                  disabled={!scope}
+                  onClick={async () => {
+                    try {
+                      setBase(
+                        await scopedReport(source, report, {
+                          selectedIds: [scope],
+                        }),
+                      );
+                    } catch (e) {
+                      setError(e);
+                    }
+                  }}
+                >
+                  Load measured inputs
+                </Button>
+              </div>
+            )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                setError(null);
                 try {
-                  setBase(
-                    await scopedReport(source, report, {
-                      selectedIds: [scope],
-                    }),
+                  const body = Object.fromEntries(
+                    Object.entries(inputs).filter(([, v]) => v !== ""),
                   );
-                } catch (e) {
-                  setError(e);
+                  setResult(
+                    await api("/reports/" + base.id + "/scenarios", body),
+                  );
+                  setHistory(
+                    await api("/sources/" + report.sourceId + "/scenarios"),
+                  );
+                } catch (err) {
+                  setError(err);
+                } finally {
+                  setBusy(false);
                 }
               }}
             >
-              Load measured inputs
-            </Button>
-          </div>
-        )}
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError(null);
-            try {
-              const body = Object.fromEntries(
-                Object.entries(inputs).filter(([, v]) => v !== ""),
-              );
-              setResult(await api("/reports/" + base.id + "/scenarios", body));
-              setHistory(
-                await api("/sources/" + report.sourceId + "/scenarios"),
-              );
-            } catch (err) {
-              setError(err);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {dict?.scenario.map((f: any) => (
-            <Field
-              key={f.key}
-              label={f.label}
-              hint={
-                f.prefill
-                  ? base.metrics.find((m) => m.id === f.prefill)?.value
-                    ? "Measured from this snapshot"
-                    : "Not measured in this snapshot: enter your own value"
-                  : "Your assumption"
-              }
-            >
-              <input
-                type={f.unit === "text" ? "text" : "number"}
-                step="any"
-                min={f.unit === "text" ? undefined : 0}
-                required={!f.optional}
-                value={inputs[f.key] || ""}
-                onChange={(e) =>
-                  setInputs((prev) => ({ ...prev, [f.key]: e.target.value }))
-                }
-              />
-            </Field>
-          ))}
-          <Button primary busy={busy} disabled={!canWrite || !dict}>
-            Calculate and save scenario
-          </Button>
-          <ErrorBox error={error} />
-        </form>
-        {report.app !== "unity" && (
-          <details>
-            <summary>Experiment sample-size calculator</summary>
-            <div className="form-row">
-              <Field label="Baseline rate (%)">
-                <input
-                  type="number"
-                  step="any"
-                  value={ss.baselinePct}
-                  onChange={(e) =>
-                    setSs({ ...ss, baselinePct: e.target.value })
+              {dict?.scenario.map((f: any) => (
+                <Field
+                  key={f.key}
+                  label={f.label}
+                  hint={
+                    f.prefill
+                      ? base.metrics.find((m) => m.id === f.prefill)?.value
+                        ? "Measured from this snapshot"
+                        : "Not measured in this snapshot: enter your own value"
+                      : "Your assumption"
                   }
-                />
-              </Field>
-              <Field label="Smallest change worth detecting (percentage points)">
-                <input
-                  type="number"
-                  step="any"
-                  value={ss.mdePp}
-                  onChange={(e) => setSs({ ...ss, mdePp: e.target.value })}
-                />
-              </Field>
-              <Button
-                onClick={async () => {
-                  try {
-                    setSsOut(
-                      await api("/tools/sample-size", {
-                        baselinePct: Number(ss.baselinePct),
-                        mdePp: Number(ss.mdePp),
-                      }),
-                    );
-                  } catch (e) {
-                    setError(e);
-                  }
-                }}
-              >
-                Calculate
+                >
+                  <input
+                    type={f.unit === "text" ? "text" : "number"}
+                    step="any"
+                    min={f.unit === "text" ? undefined : 0}
+                    required={!f.optional}
+                    value={inputs[f.key] || ""}
+                    onChange={(e) =>
+                      setInputs((prev) => ({
+                        ...prev,
+                        [f.key]: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+              ))}
+              <Button primary busy={busy} disabled={!canWrite || !dict}>
+                Calculate and save scenario
               </Button>
-            </div>
-            {ssOut && (
-              <p className="notice">
-                About {ssOut.perArm.toLocaleString()} recipients/sessions per
-                group (5% significance, 80% power; {ssOut.method}).
-              </p>
+              <ErrorBox error={error} />
+            </form>
+            {report.app !== "unity" && (
+              <details>
+                <summary>Experiment sample-size calculator</summary>
+                <div className="form-row">
+                  <Field label="Baseline rate (%)">
+                    <input
+                      type="number"
+                      step="any"
+                      value={ss.baselinePct}
+                      onChange={(e) =>
+                        setSs({ ...ss, baselinePct: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Smallest change worth detecting (percentage points)">
+                    <input
+                      type="number"
+                      step="any"
+                      value={ss.mdePp}
+                      onChange={(e) => setSs({ ...ss, mdePp: e.target.value })}
+                    />
+                  </Field>
+                  <Button
+                    onClick={async () => {
+                      try {
+                        setSsOut(
+                          await api("/tools/sample-size", {
+                            baselinePct: Number(ss.baselinePct),
+                            mdePp: Number(ss.mdePp),
+                          }),
+                        );
+                      } catch (e) {
+                        setError(e);
+                      }
+                    }}
+                  >
+                    Calculate
+                  </Button>
+                </div>
+                {ssOut && (
+                  <p className="notice">
+                    About {ssOut.perArm.toLocaleString()} recipients/sessions
+                    per group (5% significance, 80% power; {ssOut.method}).
+                  </p>
+                )}
+              </details>
             )}
-          </details>
+          </Panel>
+          <div>
+            {result ? (
+              <Panel
+                title="Scenario result"
+                subtitle={`Formula ${result.formulaVersion}`}
+              >
+                <p className="muted">{result.formula}</p>
+                <dl className="scenario-result">
+                  {Object.entries(result.measured).map(([k, v]) => (
+                    <React.Fragment key={"m" + k}>
+                      <dt>Measured · {k}</dt>
+                      <dd>{String(v ?? "Unavailable")}</dd>
+                    </React.Fragment>
+                  ))}
+                  {Object.entries(result.assumed).map(([k, v]) => (
+                    <React.Fragment key={"a" + k}>
+                      <dt>Assumed · {k}</dt>
+                      <dd>{String(v)}</dd>
+                    </React.Fragment>
+                  ))}
+                  {Object.entries(result.projected).map(([k, v]) => (
+                    <React.Fragment key={"p" + k}>
+                      <dt>Projected (hypothetical) · {k}</dt>
+                      <dd>
+                        {String(v ?? "Unavailable")}{" "}
+                        {result.currency && k.toLowerCase().includes("value")
+                          ? result.currency
+                          : ""}
+                      </dd>
+                    </React.Fragment>
+                  ))}
+                </dl>
+                <div className="notice warning">{result.note}</div>
+              </Panel>
+            ) : (
+              <Empty title="Make your assumptions explicit">
+                Measured inputs are prefilled when the data supports them. Other
+                fields stay empty for you to define.
+              </Empty>
+            )}
+          </div>
+        </div>
+      </details>
+      <Panel title="Saved scenarios">
+        {history.length ? (
+          history.map((x) => (
+            <details key={x.id}>
+              <summary>
+                {date(x.created_at)} · {x.result.formulaVersion}
+              </summary>
+              <pre>
+                {JSON.stringify(
+                  {
+                    assumptions: x.input,
+                    projected: x.result.projected,
+                    baseline: x.result.baseline,
+                  },
+                  null,
+                  2,
+                )}
+              </pre>
+            </details>
+          ))
+        ) : (
+          <p className="muted">No scenarios saved yet.</p>
         )}
       </Panel>
-      <div>
-        {result ? (
-          <Panel
-            title="Scenario result"
-            subtitle={`Formula ${result.formulaVersion}`}
-          >
-            <p className="muted">{result.formula}</p>
-            <dl className="scenario-result">
-              {Object.entries(result.measured).map(([k, v]) => (
-                <React.Fragment key={"m" + k}>
-                  <dt>Measured · {k}</dt>
-                  <dd>{String(v ?? "Unavailable")}</dd>
-                </React.Fragment>
-              ))}
-              {Object.entries(result.assumed).map(([k, v]) => (
-                <React.Fragment key={"a" + k}>
-                  <dt>Assumed · {k}</dt>
-                  <dd>{String(v)}</dd>
-                </React.Fragment>
-              ))}
-              {Object.entries(result.projected).map(([k, v]) => (
-                <React.Fragment key={"p" + k}>
-                  <dt>Projected (hypothetical) · {k}</dt>
-                  <dd>
-                    {String(v ?? "Unavailable")}{" "}
-                    {result.currency && k.toLowerCase().includes("value")
-                      ? result.currency
-                      : ""}
-                  </dd>
-                </React.Fragment>
-              ))}
-            </dl>
-            <div className="notice warning">{result.note}</div>
-          </Panel>
-        ) : (
-          <Empty title="Make your assumptions explicit">
-            Measured inputs are prefilled when the data supports them. Other
-            fields stay empty for you to define.
-          </Empty>
-        )}
-        <Panel title="Saved scenarios">
-          {history.length ? (
-            history.map((x) => (
-              <details key={x.id}>
-                <summary>
-                  {date(x.created_at)} · {x.result.formulaVersion}
-                </summary>
-                <pre>
-                  {JSON.stringify(
-                    {
-                      assumptions: x.input,
-                      projected: x.result.projected,
-                      baseline: x.result.baseline,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
-              </details>
-            ))
-          ) : (
-            <p className="muted">No scenarios saved yet.</p>
-          )}
-        </Panel>
-      </div>
-    </div>
+    </>
   );
 }
 

@@ -240,3 +240,21 @@ Endeavour Group on 9 Dec 2026: 11 choices (4 news articles, 1 brand, 1 page, plu
 | `src/content/journeyTemplates.ts`, `src/utils/rplEngine.ts` | Cards without prices: no price area, arrow button, content footnote, matching call-to-action and legal line. |
 | `src/components/AiSummary.tsx` | Page cards in the website offers summary. |
 | `tests/unit/website-pages.test.ts` (new) | Link selection, redirect and duplicate rules, labels, email output. |
+
+### Working buttons in the email preview (2026-12-09, Final-23, at the user's request)
+
+Requested: in the Responsys email preview the buttons ("Explore our brands", "Read the latest news", "Find out more") did nothing, for every account.
+
+Why it happened: Responsys links are link-table names (`${clickthrough('WEBSITE_OFFER')}`). In Responsys the link table turns them into real addresses; the preview had no link table, so every button pointed to `#WEBSITE_OFFER` and went nowhere.
+
+What changed (preview only; the exported RPL and the link table are unchanged):
+
+1. **A link for each link-table name in the preview.** `WEBSITE_OFFER` opens the first official page of the website cards in the email (or the published offer named in the legal line); every other name opens the account's official website.
+2. **Opens in a new tab**, safely (`noopener`), only for `https://` addresses, and only in the read-only preview, not while editing. Hovering a button says "Opens … (preview; in Responsys the link table decides)".
+
+| File | Change |
+|---|---|
+| `src/utils/rplEngine.ts` | `RenderOptions.linkFor`; new `previewLinkFor(email, brand)`. |
+| `src/components/TemplatePreviews.tsx` | Click on an `https` link in the preview opens it in a new tab; link title. |
+| `src/components/JourneyCampaigns.tsx`, `src/components/CampaignBuilder.tsx` | Pass `previewLinkFor` to the preview. |
+| `tests/unit/website-pages.test.ts` | Preview link tests. |

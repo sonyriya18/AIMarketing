@@ -68,3 +68,15 @@ describe('website page cards (brands, news and key pages, no prices)', () => {
     expect(html).not.toContain('&#9906;');
   });
 });
+
+describe('preview links', () => {
+  it('opens the website offer page for WEBSITE_OFFER and the official website for other link-table names', async () => {
+    const { renderRpl, previewLinkFor } = await import(/* @vite-ignore */ engine);
+    const email = { planCards: [{ url: 'https://www.example.com/news/a' }], legal: '' };
+    const linkFor = previewLinkFor(email, { domain: 'www.example.com' });
+    const html = renderRpl(`<a href="\${clickthrough('WEBSITE_OFFER')}">a</a><a href="\${clickthrough('PREFERENCES')}">b</a>`, {}, { linkFor });
+    expect(html).toBe('<a href="https://www.example.com/news/a">a</a><a href="https://www.example.com/">b</a>');
+    expect(renderRpl(`<a href="\${clickthrough('X')}">x</a>`, {})).toBe('<a href="#X">x</a>');
+    expect(previewLinkFor({ legal: 'Published offer: Free cleaning: text https://www.example.com/offer. Retrieved' }, { domain: 'example.com' })('WEBSITE_OFFER')).toBe('https://www.example.com/offer');
+  });
+});
