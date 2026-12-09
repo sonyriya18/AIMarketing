@@ -114,11 +114,11 @@ Endeavour Group templates use the brand colours instead of photos: stock photos 
 
 ### Other accounts and the Period dates (2026-12-08, at the user's request)
 
-Requested: an account added as *Other account* (for example Suncorp) must get content in its own name, and the dates must visibly change. Amil and Endeavour Group content is unchanged.
+Requested: an account added as *Other account* must get content in its own name, and the dates must visibly change. Amil and Endeavour Group content is unchanged.
 
 | File | Change |
 |---|---|
-| `shared/scenario/journeys.ts` | `journeyFor` takes the account name; general journeys use it in names and subjects (e.g. "Discover What Suncorp Offers"). Without a name the supplied wording is kept. |
+| `shared/scenario/journeys.ts` | `journeyFor` takes the account name; general journeys use it in names and subjects (e.g. "Discover What Harbour Insurance Offers"). Without a name the supplied wording is kept. |
 | `src/content/journeyTemplates.ts` | General drafts: the account name as eyebrow, intro and bullets pointing to the account's own website, account name in the legal line. |
 | `src/content/packs.ts` | General accounts get the starter pack with these named drafts (same template ids, so saved journeys still load). |
 | `src/components/WhatIfSimulator.tsx` | Passes the account name to the journey. |
@@ -131,7 +131,7 @@ Display rule (platform side, no file change): the account button at the top righ
 
 ### Other accounts follow their website: colours, logo, industry and strategies (2026-12-08, at the user's request)
 
-Requested: for an *Other account* (for example Harbour Insurance or Suncorp) the campaign content, email background, messages and marketing strategies must all change to match that account. Amil and Endeavour Group content is unchanged.
+Requested: for an *Other account* (for example Harbour Insurance) the campaign content, email background, messages and marketing strategies must all change to match that account. Amil and Endeavour Group content is unchanged.
 
 The platform reads the account's official website (logo, colours, description, main pages and the industry it describes) and stores it on the Responsys account as `brand.profile`. Responsys then uses it:
 
@@ -167,3 +167,25 @@ The platform reads the shop feed (Google Merchant XML, Shopify store, CSV or JSO
 | `tests/unit/shop-products.test.ts` (new) | Product cards, prices, dates, HTTPS-only links and validation warnings. |
 
 Platform side: `server/responsys-link.ts` sends the shop with the profile; `GET /api/catalog/responsys.csv` downloads the whole catalogue as a Responsys supplemental table (`PRODUCT_CATALOG.csv`) for teams that build product recommendations in Responsys itself.
+
+### Website plan cards in the AI Simulator (2026-12-09, at the user's request)
+
+Requested: in AI Simulator step 5 ("Recommended Campaigns & Templates"), the website-offer choice should work like the newer Responsys version shown by the team lead, with the plans published on the official website as cards in the email. Example: Amil Dental's home page lists three consumer plans (Dental Bronze Doc PF, Dental Prata Clareia PF, Dental Ouro Orto PF, from R$42,42, R$75,65 and R$111,77 por mês/vida).
+
+The website reader finds the visible plan listing on an Oracle Commerce home page (the consumer listing first), reads its plans, and copies each plan's name, coverage line, benefits, number of procedures, lowest published card price per month and payment lines, with the labels the site itself prints ("a partir de", "por mês/vida", "Encontre seu dentista", …). Nothing is translated or invented; without a readable plan listing, nothing changes.
+
+The offer dropdown now offers: *Keep this campaign without an offer*, *Website plan cards (N)*, *All eligible website offers (N)*, and each offer on its own. Member-only offers stay listed but disabled for inactive prospects (Re-engagement). After the "I checked the official terms…" box is ticked, both email layouts show the plan cards; each card's button opens the official plan page, and `WEBSITE_OFFER` maps to the first plan's page.
+
+| File | Change |
+|---|---|
+| `shared/business/offers.ts` | An offer may carry a `plan` (coverage, benefits, procedures, price and labels, payment lines, price band). New `offersForChoice` for the plan-cards and all-eligible choices. |
+| `server/modules/insights/business-offers.ts` | New `planListing` (finds the plan listing, its labels and the site currency) and `planOffers` (plan cards from the listing's products; same-site HTTPS links only; inactive and unreadable plans skipped). |
+| `server/modules/insights/business.ts` | Reads the plan listing during website research; plan cards are listed before other offers. |
+| `shared/contracts/drafts.ts`, `src/data/amilTemplates.ts` | Email content may hold up to 6 plan cards (`planCards`, `planCardsCheckedAt`). |
+| `shared/scenario/journeys.ts` | A saved journey may keep all chosen offers (`websiteOffers`). |
+| `src/content/journeyTemplates.ts` | New `withWebsiteOffers`: plan cards and other offers together; `withWebsiteOffer` keeps working for one offer. |
+| `src/utils/rplEngine.ts` | Plan-card block in the email, with the line "Lowest published prices as listed on {site} on {date}. Check conditions, waiting periods and availability on the official website." |
+| `src/components/WebsiteOfferPicker.tsx`, `src/components/WhatIfSimulator.tsx`, `src/components/CampaignBuilder.tsx` | The new dropdown choices, the selected offers' text, and the offer count in the campaign builder. |
+| `tests/unit/website-plans.test.ts` (new), `tests/unit/journeys.test.ts` | Plan listing, prices, choices, member-only exclusion and email output; the example account name in the journey test is now Harbour Insurance. |
+
+Also requested: the example name "Suncorp" is no longer shown anywhere (the *Other account* name box now says "e.g. your client's company name"). Any company can still be added as an Other account.

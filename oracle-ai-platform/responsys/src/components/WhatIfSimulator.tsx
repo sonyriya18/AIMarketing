@@ -46,8 +46,8 @@ import { journeyFor } from '../../shared/scenario/journeys';
 import { JourneyCampaigns } from './JourneyCampaigns';
 import { ProgramFlowDiagram } from './ProgramFlowDiagram';
 import { businessOf, packFor } from '../content/packs';
-import { withWebsiteOffer } from '../content/journeyTemplates';
-import { usableWebsiteOffer } from '../../shared/business/offers';
+import { withWebsiteOffers } from '../content/journeyTemplates';
+import { offersForChoice } from '../../shared/business/offers';
 import { WebsiteOfferPicker } from './WebsiteOfferPicker';
 import type { CampaignTopic, TemplateChannel } from '../data/amilTemplates';
 import { apiSend } from '../lib/api';
@@ -262,8 +262,8 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
   const selectedCampaign = campaignObjects(flow, journey).find((item) => item.campaign.id === campaignId)?.campaign ?? null;
   const [offerChoice, setOfferChoice] = useState({ campaignId: '', id: '', confirmed: false });
   const websiteOffers = brief.data?.businessContext?.status === 'ready' ? brief.data.businessContext.offers ?? [] : [];
-  const selectedOffer = offerChoice.campaignId === selectedCampaign?.id && offerChoice.confirmed ? websiteOffers.find((offer) => offer.id === offerChoice.id && usableWebsiteOffer(offer, strategyKey)) : undefined;
-  const templates = selectedCampaign ? pack.templates.filter((t) => t.channel === 'Email' && t.journeyCampaignId === selectedCampaign.id).map((t) => withWebsiteOffer(t, selectedOffer, strategyKey)) : [];
+  const selectedOffers = offerChoice.campaignId === selectedCampaign?.id && offerChoice.confirmed ? offersForChoice(websiteOffers, offerChoice.id, strategyKey) : [];
+  const templates = selectedCampaign ? pack.templates.filter((t) => t.channel === 'Email' && t.journeyCampaignId === selectedCampaign.id).map((t) => withWebsiteOffers(t, selectedOffers, strategyKey)) : [];
   const [templateId, setTemplateId] = useState<string | null>(null);
   const template = templates.find((t) => t.id === templateId) ?? templates[0] ?? null;
 
@@ -606,7 +606,7 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
 
       <Stage id="wi-campaigns" n={5} title="Recommended Campaigns & Templates" hint="Review the journey conditions, choose one of two campaigns, then select its business email template">
         <JourneyCampaigns flow={flow} journey={journey} account={account} pack={pack} campaign={selectedCampaign} templates={templates} template={template} onCampaign={(id) => { setCampaignId(id); setTemplateId(null); setOfferChoice({ campaignId: id, id: '', confirmed: false }); }} onTemplate={setTemplateId}
-          offerControl={selectedCampaign && ['welcome', 'reengage'].includes(strategyKey) ? <WebsiteOfferPicker offers={websiteOffers} strategy={strategyKey} selectedId={offerChoice.campaignId === selectedCampaign.id ? offerChoice.id : ''} confirmed={!!selectedOffer} loading={brief.isPending} onSelect={(id) => setOfferChoice({ campaignId: selectedCampaign.id, id, confirmed: false })} onConfirm={(confirmed) => setOfferChoice((choice) => ({ ...choice, confirmed }))} /> : undefined} />
+          offerControl={selectedCampaign && ['welcome', 'reengage'].includes(strategyKey) ? <WebsiteOfferPicker offers={websiteOffers} strategy={strategyKey} selectedId={offerChoice.campaignId === selectedCampaign.id ? offerChoice.id : ''} confirmed={selectedOffers.length > 0} loading={brief.isPending} onSelect={(id) => setOfferChoice({ campaignId: selectedCampaign.id, id, confirmed: false })} onConfirm={(confirmed) => setOfferChoice((choice) => ({ ...choice, confirmed }))} /> : undefined} />
       </Stage>
 
       <Stage id="wi-simulation" n={6} title="Campaign Simulation" right={<EstimatedBadge />}>
@@ -798,7 +798,7 @@ export const WhatIfSimulator: React.FC<Props> = ({ account, report: r, initialRe
                 audience: `${count(audience)} messages (${audienceBasis})`.slice(0, 200),
                 program: programText.slice(0, 300),
                 assumptions: `Planned launch ${scheduleLabel}; expected open ${pct(estimate.open)}, click ${pct(estimate.click)} (${estimate.basis} history); conversion held at baseline${sim ? `; estimated revenue ${fmtM(Number(sim.cases.base.expectedRevenue))} for one send` : ''}`.slice(0, 400),
-                ...(selectedCampaign && template ? { journey: { ...journey, selectedCampaignId: selectedCampaign.id, selectedTemplateId: template.id, ...(selectedOffer ? { websiteOffer: selectedOffer } : {}), program: { summary: flow.summary, nodes: programObjects(flow).map(({ branches: _branches, tone: _tone, ...node }) => node), edges: programEdges(flow) } } } : {}),
+                ...(selectedCampaign && template ? { journey: { ...journey, selectedCampaignId: selectedCampaign.id, selectedTemplateId: template.id, ...(selectedOffers.length ? { websiteOffer: selectedOffers[0], ...(selectedOffers.length > 1 ? { websiteOffers: selectedOffers } : {}) } : {}), program: { summary: flow.summary, nodes: programObjects(flow).map(({ branches: _branches, tone: _tone, ...node }) => node), edges: programEdges(flow) } } } : {}),
               },
             })
           }

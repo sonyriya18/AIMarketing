@@ -18,7 +18,7 @@
  * them to your billing PET before launch.
  */
 
-import type { ShopProduct } from '../../shared/contracts/drafts';
+import type { PlanCard, ShopProduct } from '../../shared/contracts/drafts';
 
 export type TemplateChannel = 'Email' | 'SMS' | 'WebPush';
 export type CampaignTopic =
@@ -83,6 +83,9 @@ export interface EmailContent {
   productsTitle?: string;
   productsCheckedAt?: string;
   products?: ShopProduct[];
+  /** Plan cards copied from the official website's plan listing (prices as published on planCardsCheckedAt). */
+  planCardsCheckedAt?: string;
+  planCards?: PlanCard[];
 }
 
 export interface SmsContent {

@@ -598,6 +598,94 @@ function websiteOffers(raw, sourceUrl, landingUrl, checkedAt, commerce = false) 
   }
   return found.slice(0, 8);
 }
+function planListing(raw) {
+  let page;
+  try {
+    page = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const widgets = [];
+  let currency = { symbol: "", locale: "" };
+  const visit = (value, depth = 0) => {
+    if (!value || typeof value !== "object" || depth > 14) return;
+    const node = value;
+    if (typeof node.collectionId === "string" && typeof node.templateSrc === "string" && node.hidden !== true && node.isPreview !== true) widgets.push(node);
+    const group = node.defaultPriceListGroup;
+    const cur = group && typeof group === "object" ? group.currency : void 0;
+    if (!currency.symbol && cur && typeof cur.symbol === "string") currency = { symbol: cur.symbol.slice(0, 5), locale: typeof group.locale === "string" ? group.locale : "" };
+    if (!currency.locale && typeof node.locale === "string" && /^[a-z]{2}(-[A-Z]{2})?$/.test(node.locale)) currency.locale = node.locale;
+    for (const item of Object.values(node)) if (typeof item === "object") visit(item, depth + 1);
+  };
+  visit(page);
+  const plans = widgets.filter((w) => /^[\w-]{1,80}$/.test(w.collectionId) && /x_precoNormativa|minimum\.card/.test(w.templateSrc));
+  const widget = plans.find((w) => /cpfProducts\(\)\s*==\s*true/.test(w.templateSrc)) ?? plans[0];
+  if (!widget || !currency.symbol) return null;
+  const t = widget.templateSrc.replace(/<svg\b[\s\S]*?<\/svg>/gi, "").replace(/<!--(?!\s*\/?ko)[\s\S]*?-->/g, "");
+  const pick3 = (re, fallback) => clean(t.match(re)?.[1] ?? "").slice(0, 60) || fallback;
+  return {
+    collectionId: widget.collectionId,
+    currency: { symbol: currency.symbol, locale: currency.locale.replace("_", "-") || "en-US" },
+    labels: {
+      button: pick3(/class="credenciada"[\s\S]*?<span>([^<]{2,60})<\/span>/i, "View plan"),
+      priceFrom: pick3(/<p>\s*(a partir de|from)\s*:?\s*<\/p>/i, "From"),
+      pricePer: pick3(/minimum\.card\s*\/\s*12[\s\S]*?<span class="text">([^<]{2,40})<\/span>/i, "per month"),
+      card: pick3(/class="card"[\s\S]*?<span>([^<]{2,60})<\/span>/i, ""),
+      boletoMonthly: pick3(/boletocarencia\s*\/\s*12[\s\S]*?<\/bold>\s*([^<]{2,60}<p>[^<]{2,60})<\/p>/i, ""),
+      boletoAnnual: pick3(/price:\s*minimum\.boleto\s*,[\s\S]*?<\/bold>\s*([^<]{2,60})<\/span>/i, "")
+    }
+  };
+}
+function planOffers(raw, listing, sourceUrl, landingUrl, checkedAt) {
+  let items;
+  try {
+    items = JSON.parse(raw).items;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(items)) return [];
+  const origin = new URL(landingUrl).origin;
+  const money = (value) => `${listing.currency.symbol}${value.toLocaleString(listing.currency.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const found = [];
+  for (const item of items.slice(0, 12)) {
+    if (!item || item.active === false || typeof item.route !== "string" || typeof item.x_precoNormativa !== "string") continue;
+    const name = clean(String(item.x_nameHomeB2C || item.displayName || "")).slice(0, 180);
+    let url;
+    try {
+      url = new URL(item.route, origin);
+      if (url.origin !== origin) continue;
+    } catch {
+      continue;
+    }
+    let table;
+    try {
+      table = JSON.parse(item.x_precoNormativa);
+    } catch {
+      continue;
+    }
+    const min = table.minimum ?? {};
+    const valid = (v) => typeof v === "number" && Number.isFinite(v) && v > 0 && v < 1e6;
+    if (!name || !valid(min.card)) continue;
+    const html = typeof item.x_homeDescription === "string" ? item.x_homeDescription.slice(0, 4e3) : "";
+    const coverage = clean(html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? "").slice(0, 200);
+    const features = [...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((m) => clean(m[1]).slice(0, 160)).filter(Boolean).slice(0, 8);
+    const procedures = clean(html.replace(/<p\b[\s\S]*?<\/p>|<ul\b[\s\S]*?<\/ul>/gi, " ")).slice(0, 80);
+    const range2 = (table.ranges ?? []).find((r) => r?.prices?.card === min.card);
+    const band = range2 && Number.isInteger(range2.min) && Number.isInteger(range2.max) ? `${range2.min}\u2013${range2.max}` : "";
+    const price = money(min.card / 12);
+    const { labels } = listing;
+    const payments = [
+      labels.card,
+      labels.boletoMonthly && valid(min.boletocarencia) ? `${money(min.boletocarencia / 12)} ${labels.boletoMonthly}` : "",
+      labels.boletoAnnual && valid(min.boleto) ? `${money(min.boleto)} ${labels.boletoAnnual}` : ""
+    ].filter(Boolean);
+    const plan = { coverage, features, procedures, priceFrom: labels.priceFrom, price, pricePer: labels.pricePer, payments, button: labels.button, band };
+    const text2 = [coverage, features.join(" \xB7 "), procedures, `${labels.priceFrom} ${price} ${labels.pricePer}`].filter(Boolean).join(" \xB7 ").slice(0, 1200);
+    const id = createHash2("sha256").update(`${url.href}:${name}:${price}`).digest("hex").slice(0, 24);
+    if (!found.some((offer) => offer.id === id)) found.push({ id, title: name, text: text2, sourceUrl, landingUrl: url.href, checkedAt, audience: "unspecified", plan });
+  }
+  return found.slice(0, 6);
+}
 
 // server/modules/insights/business.ts
 function websiteUrl(value) {
@@ -707,6 +795,15 @@ async function readWebsite(website) {
       try {
         const content = await readPage(contentUrl, signal, 0, true);
         offers.push(...websiteOffers(content.html, content.url, home.url, checkedAt, true));
+        const listing = planListing(content.html);
+        if (listing) {
+          try {
+            const fields = "items.id,items.displayName,items.x_nameHomeB2C,items.x_homeDescription,items.x_precoNormativa,items.route,items.active";
+            const list = await readPage(new URL(`/ccstore/v1/products?categoryId=${encodeURIComponent(listing.collectionId)}&fields=${fields}&limit=12`, url), signal, 0, true);
+            offers.unshift(...planOffers(list.html, listing, list.url, home.url, checkedAt));
+          } catch {
+          }
+        }
         home = { url: home.url, html: commercePageHtml(content.html) };
         const text2 = pageText(home.html);
         if (text2.length >= 120) sources.push({ url: content.url, text: text2 });
@@ -1136,6 +1233,18 @@ var ShopProductSchema = z2.object({
   currency: z2.string().max(3).optional(),
   category: text(80).optional()
 }).strict();
+var PlanCardSchema = z2.object({
+  name: z2.string().min(1).max(180),
+  url: httpsUrl,
+  coverage: text(200),
+  features: z2.array(text(160)).max(8),
+  procedures: text(80),
+  priceFrom: text(40),
+  price: text(40),
+  pricePer: text(40),
+  payments: z2.array(text(160)).max(4),
+  button: text(60)
+}).strict();
 var EmailContentSchema = z2.object({
   subject: text(300),
   preheader: text(300),
@@ -1164,7 +1273,10 @@ var EmailContentSchema = z2.object({
   // Products copied from the company's shop feed (via the platform), with the date checked.
   productsTitle: text(120).optional(),
   productsCheckedAt: text(40).optional(),
-  products: z2.array(ShopProductSchema).max(6).optional()
+  products: z2.array(ShopProductSchema).max(6).optional(),
+  // Plan cards copied from the official website's plan listing (published words and prices).
+  planCardsCheckedAt: text(40).optional(),
+  planCards: z2.array(PlanCardSchema).max(6).optional()
 }).strict();
 var PushContentSchema = z2.object({ title: text(200), body: text(500), link: text(120), button1: text(60), button2: text(60), imageUrl: text(2e3) }).strict();
 var DraftContentSchema = z2.object({
@@ -5648,6 +5760,17 @@ var STRATEGY_KEYS = STRATEGY_OPTIONS.map((s2) => s2.key);
 
 // shared/business/offers.ts
 import { z as z12 } from "zod";
+var WebsitePlanSchema = z12.object({
+  coverage: z12.string().max(200),
+  features: z12.array(z12.string().max(160)).max(8),
+  procedures: z12.string().max(80),
+  priceFrom: z12.string().max(40),
+  price: z12.string().max(40),
+  pricePer: z12.string().max(40),
+  payments: z12.array(z12.string().max(160)).max(4),
+  button: z12.string().max(60),
+  band: z12.string().max(40)
+}).strict();
 var WebsiteOfferSchema = z12.object({
   id: z12.string().max(100),
   title: z12.string().max(180),
@@ -5655,7 +5778,8 @@ var WebsiteOfferSchema = z12.object({
   sourceUrl: z12.string().url().max(2e3),
   landingUrl: z12.string().url().max(2e3),
   checkedAt: z12.string().datetime(),
-  audience: z12.enum(["members", "unspecified"])
+  audience: z12.enum(["members", "unspecified"]),
+  plan: WebsitePlanSchema.optional()
 }).strict();
 
 // shared/scenario/journeys.ts
@@ -5677,7 +5801,7 @@ var JourneySchema = z13.object({
   decision: z13.enum(["clicked", "converted"]),
   campaigns: z13.tuple([CampaignSchema, CampaignSchema])
 }).strict();
-var JourneyRecordSchema = JourneySchema.extend({ selectedCampaignId: z13.string().min(1).max(80), selectedTemplateId: z13.string().min(1).max(80), program: ProgramSchema.optional(), websiteOffer: WebsiteOfferSchema.optional() }).superRefine((plan, ctx) => {
+var JourneyRecordSchema = JourneySchema.extend({ selectedCampaignId: z13.string().min(1).max(80), selectedTemplateId: z13.string().min(1).max(80), program: ProgramSchema.optional(), websiteOffer: WebsiteOfferSchema.optional(), websiteOffers: z13.array(WebsiteOfferSchema).max(6).optional() }).superRefine((plan, ctx) => {
   if (plan.campaigns[0].role !== "initial" || plan.campaigns[1].role !== "follow_up" || plan.campaigns[0].id === plan.campaigns[1].id) ctx.addIssue({ code: "custom", path: ["campaigns"], message: "Use distinct initial and follow-up campaigns" });
   if (!plan.campaigns.some((c) => c.id === plan.selectedCampaignId)) ctx.addIssue({ code: "custom", path: ["selectedCampaignId"], message: "The selected campaign must belong to this journey" });
   if (plan.program) {

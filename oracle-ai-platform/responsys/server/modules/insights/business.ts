@@ -1,7 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { request } from 'node:https';
 import { isIP } from 'node:net';
-import { websiteOffers } from './business-offers';
+import { planListing, planOffers, websiteOffers } from './business-offers';
 import type { WebsiteOffer } from '../../../shared/business/offers';
 
 export interface BusinessContext {
@@ -127,6 +127,15 @@ async function readWebsite(website: string | undefined): Promise<BusinessContext
       try {
         const content = await readPage(contentUrl, signal, 0, true);
         offers.push(...websiteOffers(content.html, content.url, home.url, checkedAt, true));
+        // Plan cards: the home page's own plan listing, with names and prices as published.
+        const listing = planListing(content.html);
+        if (listing) {
+          try {
+            const fields = 'items.id,items.displayName,items.x_nameHomeB2C,items.x_homeDescription,items.x_precoNormativa,items.route,items.active';
+            const list = await readPage(new URL(`/ccstore/v1/products?categoryId=${encodeURIComponent(listing.collectionId)}&fields=${fields}&limit=12`, url), signal, 0, true);
+            offers.unshift(...planOffers(list.html, listing, list.url, home.url, checkedAt));
+          } catch { /* No readable plan listing: the other published offers still apply. */ }
+        }
         home = { url: home.url, html: commercePageHtml(content.html) };
         const text = pageText(home.html);
         if (text.length >= 120) sources.push({ url: content.url, text });

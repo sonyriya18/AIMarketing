@@ -298,6 +298,10 @@ From the simulator we choose one of the recommended campaigns and its email temp
 
 For some campaigns, like Welcome or Re-engagement, we can include an offer published on the client's website. It is copied in the original words, and we tick a box to confirm we have checked the terms.
 
+[For Amil Dental, choose "Website plan cards (3)" in the dropdown and tick the box.]
+
+For Amil Dental, the tool reads the plans published on amildental.com.br: Dental Bronze Doc PF from R$42,42, Prata Clareia PF from R$75,65 and Ouro Orto PF from R$111,77 per month per person. We can include all plan cards, all eligible offers, or just one plan. Member-only offers, like Invisalign, are shown but greyed out, because a re-engagement campaign goes to inactive prospects, not members. Once we tick the box, both email layouts show the plan cards, and each card's button opens the official plan page. For Endeavour Group the website offers are for members only, so the email keeps its normal content.
+
 [Point at the preview, then "Copy RPL" and "Download .htm".]
 
 And we can copy the RPL code or download the HTML. RPL is Responsys's own personalisation language, so this output is ready for Responsys.

@@ -154,6 +154,43 @@ function productsBlock(c: EmailContent, t: { primary: string; accent: string }):
   return `<div data-shop-products="true" style="margin:18px 0 6px">${c.productsTitle ? `<p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:18px;font-weight:bold;color:${t.primary}">${escapeHtml(c.productsTitle)}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px">${rows.join('')}</table><p style="margin:4px 0 0;font-size:11px;color:#8a8a8e">Prices and availability as listed on ${escapeHtml(host)}${day ? ` on ${day}` : ''}; they may change.</p></div>`;
 }
 
+/** Plan cards copied from the official website: name, coverage, published price and a link to the plan page. */
+function planCardsBlock(c: EmailContent, t: { primary: string; accent: string }): string {
+  const items = (c.planCards || []).filter((p) => /^https:\/\//i.test(p.url)).slice(0, 6);
+  if (!items.length) return '';
+  const cols = items.length === 2 || items.length === 4 ? 2 : Math.min(3, items.length);
+  const card = (p: (typeof items)[number]) => {
+    const url = escapeHtml(p.url);
+    const features = p.features.length
+      ? `<ul style="margin:8px 0;padding-left:18px;font-size:13px;line-height:19px;color:#555">${p.features.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>`
+      : '';
+    const payments = p.payments.length
+      ? `<div style="margin-top:8px;font-size:11px;line-height:16px;color:#706f6f">${p.payments.map((x) => `<div>&#8226; ${escapeHtml(x)}</div>`).join('')}</div>`
+      : '';
+    return `<td class="stack" valign="top" width="${Math.floor(100 / cols)}%" style="padding:6px"><table role="presentation" width="100%" style="border:1px solid #e6e8f0;border-radius:10px;background:#ffffff"><tr><td style="padding:14px 14px 16px;font-family:Arial,sans-serif;text-align:left">`
+      + `<a href="${url}" style="font-size:17px;line-height:21px;font-weight:bold;color:${t.primary};text-decoration:none">${escapeHtml(p.name)}</a>`
+      + (p.coverage ? `<div style="margin-top:4px;font-size:12px;color:${t.accent}">${escapeHtml(p.coverage)}</div>` : '')
+      + features
+      + (p.procedures ? `<div style="font-size:13px;font-weight:bold;color:#333">${escapeHtml(p.procedures)}</div>` : '')
+      + `<div style="margin:12px 0"><a href="${url}" style="display:inline-block;border:1px solid ${t.primary};border-radius:8px;padding:8px 12px;font-size:13px;font-weight:bold;color:${t.primary};text-decoration:none">&#9906; ${escapeHtml(p.button)}</a></div>`
+      + `<div style="font-size:12px;color:#706f6f">${escapeHtml(p.priceFrom)}</div><div style="font-size:24px;line-height:30px;font-weight:bold;color:#333">${escapeHtml(p.price)}</div><div style="font-size:12px;color:#706f6f">${escapeHtml(p.pricePer)}</div>`
+      + payments
+      + `</td></tr></table></td>`;
+  };
+  const rows: string[] = [];
+  for (let i = 0; i < items.length; i += cols) rows.push(`<tr>${items.slice(i, i + cols).map(card).join('')}</tr>`);
+  let host = '';
+  try {
+    host = new URL(items[0]!.url).hostname.replace(/^www\./, '');
+  } catch {
+    /* no host */
+  }
+  const day = c.planCardsCheckedAt && Number.isFinite(Date.parse(c.planCardsCheckedAt))
+    ? new Date(c.planCardsCheckedAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
+  return `<div data-plan-cards="true" style="margin:18px 0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px">${rows.join('')}</table><p style="margin:4px 0 0;font-size:11px;color:#8a8a8e">Lowest published prices as listed on ${escapeHtml(host)}${day ? ` on ${day}` : ''}. Check conditions, waiting periods and availability on the official website.</p></div>`;
+}
+
 export function buildEmailRpl(c: EmailContent, o: BuildOptions): string {
   const brand = o.brand ?? DEFAULT_BRAND;
   // Other accounts use the colours read from their own website instead of the stock theme.
@@ -338,6 +375,7 @@ ${trust}
  ${ht === 'offer' ? highlight : ''}
  ${c.bulletsTitle || bullets ? `${c.bulletsTitle ? f(c.bulletsTitle, 'bulletsTitle', 'p', `margin:12px 0 4px;font-size:15px;font-weight:bold;color:${t.primary}`) : ''}<table role="presentation" width="100%" style="background:#f8f9ff;border-radius:10px"><tr><td style="padding:6px 14px"><table role="presentation" width="100%">${bullets}</table></td></tr></table>` : ''}
  ${ht !== 'offer' ? highlight : ''}
+ ${planCardsBlock(c, t)}
  ${productsBlock(c, t)}
  <table role="presentation" width="100%" class="cta" style="margin:20px 0 8px"><tr><td align="center">
   <a href="\${clickthrough('${c.ctaLink}')}" style="display:inline-block;background:${t.accent};color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;text-decoration:none;padding:15px 36px;border-radius:30px">${f(c.ctaText, 'ctaText')}</a>

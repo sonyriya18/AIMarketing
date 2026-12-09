@@ -340,7 +340,7 @@ Account-level performance and an AI summary of what's working and what isn't.
 
 ### 9c. Campaign builder (after "Create campaign")
 - Email fields in the client's brand (Endeavour Group, Amil Dental or any other account).
-- **Website offer (Welcome and Re-engagement campaigns):** include an offer published on the client's website, in its original words, after ticking that the terms were checked.
+- **Website offer (Welcome and Re-engagement campaigns):** include an offer published on the client's website, in its original words, after ticking that the terms were checked. Choices: no offer, **Website plan cards (N)**, **All eligible website offers (N)**, or one offer. *Example:* for Amil Dental, "Website plan cards (3)" puts Dental Bronze Doc PF (a partir de R$42,42 por mês/vida), Prata Clareia PF (R$75,65) and Ouro Orto PF (R$111,77) as cards in the email, each with an "Encontre seu dentista" button to the official plan page. Member-only offers (Invisalign, Desconto Farmácia) are greyed out for inactive prospects. *Why:* real, current plans and prices from the client's own website, never invented.
 - **Copy RPL / Download .htm:** RPL is Responsys's own personalisation language, so the output is **Responsys-ready**.
 
 **What to say:**

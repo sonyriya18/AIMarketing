@@ -17,7 +17,7 @@ export const JourneySchema = z.object({
   waitDays: z.number().int().min(1).max(30), decision: z.enum(['clicked', 'converted']),
   campaigns: z.tuple([CampaignSchema, CampaignSchema]),
 }).strict();
-export const JourneyRecordSchema = JourneySchema.extend({ selectedCampaignId: z.string().min(1).max(80), selectedTemplateId: z.string().min(1).max(80), program: ProgramSchema.optional(), websiteOffer: WebsiteOfferSchema.optional() }).superRefine((plan, ctx) => {
+export const JourneyRecordSchema = JourneySchema.extend({ selectedCampaignId: z.string().min(1).max(80), selectedTemplateId: z.string().min(1).max(80), program: ProgramSchema.optional(), websiteOffer: WebsiteOfferSchema.optional(), websiteOffers: z.array(WebsiteOfferSchema).max(6).optional() }).superRefine((plan, ctx) => {
   if (plan.campaigns[0].role !== 'initial' || plan.campaigns[1].role !== 'follow_up' || plan.campaigns[0].id === plan.campaigns[1].id) ctx.addIssue({ code: 'custom', path: ['campaigns'], message: 'Use distinct initial and follow-up campaigns' });
   if (!plan.campaigns.some((c) => c.id === plan.selectedCampaignId)) ctx.addIssue({ code: 'custom', path: ['selectedCampaignId'], message: 'The selected campaign must belong to this journey' });
   if (plan.program) {

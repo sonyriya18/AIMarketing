@@ -24,6 +24,23 @@ export const ShopProductSchema = z
   .strict();
 export type ShopProduct = z.infer<typeof ShopProductSchema>;
 
+/** A plan card from the official website: name, coverage, published price and payment lines. */
+export const PlanCardSchema = z
+  .object({
+    name: z.string().min(1).max(180),
+    url: httpsUrl,
+    coverage: text(200),
+    features: z.array(text(160)).max(8),
+    procedures: text(80),
+    priceFrom: text(40),
+    price: text(40),
+    pricePer: text(40),
+    payments: z.array(text(160)).max(4),
+    button: text(60),
+  })
+  .strict();
+export type PlanCard = z.infer<typeof PlanCardSchema>;
+
 export const EmailContentSchema = z
   .object({
     subject: text(300),
@@ -54,6 +71,9 @@ export const EmailContentSchema = z
     productsTitle: text(120).optional(),
     productsCheckedAt: text(40).optional(),
     products: z.array(ShopProductSchema).max(6).optional(),
+    // Plan cards copied from the official website's plan listing (published words and prices).
+    planCardsCheckedAt: text(40).optional(),
+    planCards: z.array(PlanCardSchema).max(6).optional(),
   })
   .strict();
 

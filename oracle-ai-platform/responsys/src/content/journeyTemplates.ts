@@ -6,14 +6,35 @@ import { industryProfile } from '../../shared/business/industry';
 
 /** Add an explicitly selected website offer without replacing onboarding or response-gated guidance. */
 export function withWebsiteOffer(template: AmilTemplate, offer: WebsiteOffer | undefined, strategy: StrategyKey): AmilTemplate {
-  if (!template.email || !offer || !usableWebsiteOffer(offer, strategy)) return template;
-  return { ...template, source: `Published website offer: ${offer.sourceUrl}`, email: { ...template.email,
-    highlightType: 'offer', highlightLabel: offer.title, highlightValue: offer.text,
-    highlightNote: 'See the official offer for eligibility and full terms.',
-    secondaryText: '',
-    ctaText: 'View offer and eligibility', ctaLink: 'WEBSITE_OFFER',
-    cta2Text: template.email.ctaText, cta2Link: template.email.ctaLink,
-    legal: `${template.email.legal} Published offer: ${offer.text} Source: ${offer.landingUrl}. Retrieved ${offer.checkedAt.slice(0, 10)}. Eligibility, availability and full terms must be checked on the official website before launch.`,
+  return withWebsiteOffers(template, offer ? [offer] : [], strategy);
+}
+
+/**
+ * Add the selected website offers: plan cards (name, coverage, published price, link to the plan
+ * page) and, for other published offers, the offer text. Nothing is added unless it is usable for
+ * this strategy's audience and was retrieved within the last day.
+ */
+export function withWebsiteOffers(template: AmilTemplate, chosen: WebsiteOffer[], strategy: StrategyKey): AmilTemplate {
+  const offers = chosen.filter((offer) => usableWebsiteOffer(offer, strategy));
+  if (!template.email || !offers.length) return template;
+  const plans = offers.filter((offer) => offer.plan);
+  const others = offers.filter((offer) => !offer.plan);
+  const email = template.email;
+  const highlight = others.length === 1
+    ? { highlightType: 'offer' as const, highlightLabel: others[0]!.title, highlightValue: others[0]!.text, highlightNote: 'See the official offer for eligibility and full terms.', secondaryText: '' }
+    : others.length > 1
+      ? { highlightType: 'offer' as const, highlightLabel: 'Published website offers', highlightValue: others.map((o) => `${o.title}: ${o.text}`).join(' ').slice(0, 1200), highlightNote: 'See the official offers for eligibility and full terms.', secondaryText: '' }
+      : {};
+  const published = offers.map((o) => `${o.title}${o.plan ? ` (${o.plan.priceFrom} ${o.plan.price} ${o.plan.pricePer})` : `: ${o.text}`} ${o.landingUrl}`).join('; ');
+  return { ...template, source: `Published website ${plans.length ? 'plans' : 'offer'}: ${offers[0]!.sourceUrl}`, email: { ...email,
+    ...highlight,
+    ...(plans.length ? {
+      planCardsCheckedAt: plans[0]!.checkedAt,
+      planCards: plans.map((o) => ({ name: o.title, url: o.landingUrl, coverage: o.plan!.coverage, features: o.plan!.features, procedures: o.plan!.procedures, priceFrom: o.plan!.priceFrom, price: o.plan!.price, pricePer: o.plan!.pricePer, payments: o.plan!.payments, button: o.plan!.button })),
+    } : {}),
+    ctaText: plans.length && !others.length ? 'View plan details and eligibility' : 'View offer and eligibility', ctaLink: 'WEBSITE_OFFER',
+    cta2Text: email.ctaText, cta2Link: email.ctaLink,
+    legal: `${email.legal} Published ${offers.length > 1 ? 'offers' : 'offer'}: ${published}. Retrieved ${offers[0]!.checkedAt.slice(0, 10)}. Eligibility, availability and full terms must be checked on the official website before launch.`.slice(0, 4000),
   } };
 }
 

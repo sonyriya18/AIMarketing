@@ -97,14 +97,14 @@ describe('other businesses use their own name and website', () => {
   it('names general journeys and drafts after the account', async () => {
     const { journeyFor } = await import('../../shared/scenario/journeys');
     const { packFor } = await import('../../src/content/packs');
-    const plan = journeyFor('engagement', 'general', 'Suncorp');
-    expect(plan.campaigns[0].subject).toBe('Discover What Suncorp Offers');
+    const plan = journeyFor('engagement', 'general', 'Harbour Insurance');
+    expect(plan.campaigns[0].subject).toBe('Discover What Harbour Insurance Offers');
     expect(journeyFor('engagement', 'general').campaigns[0].subject).toBe('Discover What Is Relevant to You');
-    const pack = packFor({ name: 'Suncorp', brand: { officialWebsite: 'https://www.suncorp.com.au/' } } as never);
+    const pack = packFor({ name: 'Harbour Insurance', brand: { officialWebsite: 'https://www.harbourinsurance.com.au/' } } as never);
     const draft = pack.templates.find((t) => t.id === 'JB-GENERAL-ENGAGEMENT-INITIAL-STORY')!;
-    expect(draft.email!.eyebrow).toBe('SUNCORP');
-    expect(draft.email!.intro).toContain('www.suncorp.com.au');
-    expect(draft.name).toContain('Suncorp');
+    expect(draft.email!.eyebrow).toBe('HARBOUR INSURANCE');
+    expect(draft.email!.intro).toContain('www.harbourinsurance.com.au');
+    expect(draft.name).toContain('Harbour Insurance');
   });
 });
 

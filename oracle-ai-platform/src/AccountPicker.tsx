@@ -454,7 +454,7 @@ export function AccountPicker({
               <input
                 value={form.name}
                 maxLength={120}
-                placeholder="e.g. Suncorp"
+                placeholder="e.g. your client's company name"
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </Field>
