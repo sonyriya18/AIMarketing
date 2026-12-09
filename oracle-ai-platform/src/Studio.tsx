@@ -30,6 +30,21 @@ import {
 } from "lucide-react";
 import { api } from "./api";
 import { Button, Empty, ErrorBox, Field, Panel } from "./ui";
+import { ago, useCatalog, type CatalogData } from "./Catalog";
+import {
+  PICK_LABEL,
+  blockDrift,
+  money,
+  pickProducts,
+  readOfferStamp,
+  readProductBlock,
+  shortDate,
+  snap,
+  writeProductBlock,
+  type Offer,
+  type PickGoal,
+  type ProductBlockData,
+} from "../shared/products";
 import { ChartView, SERIES, fmtValue } from "./Charts";
 import type {
   Flow,
@@ -860,13 +875,22 @@ export function StudioCompare({
 /* ------------------------------- Eloqua: email builder ------------------------------- */
 
 type BlockType =
-  "heading" | "text" | "button" | "image" | "divider" | "columns" | "bullets";
+  | "heading"
+  | "text"
+  | "button"
+  | "image"
+  | "divider"
+  | "columns"
+  | "bullets"
+  | "products"
+  | "offer";
 type Block = {
   id: string;
   type: BlockType;
   text: string;
   url: string;
-  /** Right-hand column of a 2-column module. */
+  /** Right-hand column of a 2-column module; the products of a product block (copied from the
+   *  shop feed with the date they were checked); the source and date of an offer block. */
   text2?: string;
   url2?: string;
 };
@@ -878,6 +902,8 @@ const BLOCK_LABEL: Record<BlockType, string> = {
   divider: "Divider",
   columns: "2 columns",
   bullets: "Bullet list",
+  products: "Products from the shop",
+  offer: "Website offer",
 };
 type Starter = {
   subject: string;
@@ -1256,6 +1282,34 @@ export function emailHtml(blocks: Block[], brand: string, kit: EmailKit = {}) {
       }
       if (b.type === "columns")
         return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:12px 0;margin:6px -12px 18px;width:calc(100% + 24px)"><tr>${col(b.text, b.url)}${col(b.text2, b.url2)}</tr></table>`;
+      if (b.type === "products") {
+        const d = readProductBlock(b.text2);
+        if (!d?.items.length) return "";
+        const cols = d.items.length === 4 || d.items.length === 2 ? 2 : Math.min(3, d.items.length);
+        const rows: (typeof d.items)[] = [];
+        for (let i = 0; i < d.items.length; i += cols) rows.push(d.items.slice(i, i + cols));
+        const card = (p: (typeof d.items)[number]) => {
+          const sale = p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price;
+          const pct = sale ? Math.round((1 - p.salePrice! / p.price!) * 100) : 0;
+          const price = sale
+            ? `<span style="color:${button};font-weight:bold">${esc(money(p.salePrice, p.currency))}</span> <span style="color:#8a8a8e;text-decoration:line-through;font-size:12px">${esc(money(p.price, p.currency))}</span>`
+            : `<span style="font-weight:bold;color:${ink}">${esc(money(p.price, p.currency))}</span>`;
+          return `<td valign="top" width="${Math.floor(100 / cols)}%" style="padding:0 6px 12px"><div style="border:1px solid #ececec;border-radius:${Math.min(radius, 10)}px;overflow:hidden;background:#fff">${p.image ? `<a href="${esc(safeUrl(p.url))}" style="display:block;position:relative;background:#f7f7f5"><img src="${esc(safeUrl(p.image))}" alt="${esc(p.title)}" width="100%" style="display:block;width:100%;height:auto;border:0"></a>` : ""}<div style="padding:12px 12px 14px">${sale ? `<span style="display:inline-block;background:${button};color:${buttonInk};font-size:11px;font-weight:bold;padding:2px 7px;border-radius:10px;margin:0 0 6px">Save ${pct}%</span><br>` : ""}<a href="${esc(safeUrl(p.url))}" style="font-family:${head};font-size:14px;line-height:1.35;color:${ink};text-decoration:none;font-weight:bold">${esc(p.title)}</a><p style="margin:6px 0 10px;font-size:14px">${price}</p>${link(p.url, "Shop now")}</div></div></td>`;
+        };
+        const host = (() => {
+          try {
+            return new URL(d.items[0]!.url).hostname.replace(/^www\./, "");
+          } catch {
+            return "";
+          }
+        })();
+        return `${b.text ? `<h2 style="font-family:${head};font-size:20px;line-height:1.3;margin:8px 0 12px;color:${ink}">${esc(b.text)}</h2>` : ""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px;width:calc(100% + 12px)">${rows.map((r) => `<tr>${r.map(card).join("")}${r.length < cols ? `<td width="${Math.floor(100 / cols) * (cols - r.length)}%"></td>` : ""}</tr>`).join("")}</table><p style="font-size:11px;color:#8a8a8e;margin:0 0 16px">Prices and availability as listed on ${esc(host)}${d.checkedAt ? ` on ${esc(shortDate(d.checkedAt))}` : ""}; they may change.</p>`;
+      }
+      if (b.type === "offer") {
+        const st = readOfferStamp(b.text2);
+        const { title, body } = splitCol(b.text);
+        return `<div style="background:${panel};border-left:4px solid ${button};border-radius:${Math.min(radius, 8)}px;padding:16px 18px;margin:6px 0 18px"><p style="margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${button};font-weight:bold;font-family:${SANS}">Current offer</p>${title ? `<h3 style="font-family:${head};font-size:18px;line-height:1.3;margin:0 0 6px;color:${ink}">${esc(title)}</h3>` : ""}${body ? `<p style="font-size:14px;line-height:1.55;margin:0 0 10px;color:#3a3a3c">${esc(body).replace(/\n/g, "<br>")}</p>` : ""}${b.url ? link(b.url, "See offer details and terms") : ""}${st ? `<p style="font-size:11px;color:#8a8a8e;margin:8px 0 0">As published on ${esc(shortDate(st.checkedAt))}.</p>` : ""}</div>`;
+      }
       if (b.type === "button")
         return `<p style="margin:20px 0;${t ? "text-align:center" : ""}"><a href="${esc(safeUrl(b.url))}" style="display:inline-block;background:${button};color:${buttonInk};text-decoration:none;padding:13px 26px;border-radius:${radius}px;font-weight:bold;font-family:${SANS}">${esc(b.text || "Learn more")}${chev}</a></p>`;
       if (b.type === "image")
@@ -1308,6 +1362,7 @@ export function emailChecks(
   subject: string,
   preheader: string,
   blocks: Block[],
+  catalog?: Pick<CatalogData, "products" | "offers" | "checkedAt"> | null,
 ) {
   const out: { ok: boolean; text: string }[] = [];
   out.push({
@@ -1347,11 +1402,264 @@ export function emailChecks(
       ? `${noAlt.length} image(s) without alt text`
       : "Images have alt text",
   });
+  // Product prices and offers are copied from the shop: check they still match before sending.
+  for (const b of blocks) {
+    if (b.type === "products") {
+      const d = readProductBlock(b.text2);
+      if (!d?.items.length) {
+        out.push({ ok: false, text: "A product block has no products: pick products or remove it" });
+        continue;
+      }
+      const old = Date.now() - Date.parse(d.checkedAt) > 24 * 3600_000;
+      out.push({
+        ok: !old,
+        text: old
+          ? `Product prices were checked ${ago(d.checkedAt)}: refresh them before sending`
+          : `${d.items.length} product(s) with prices checked ${ago(d.checkedAt)}`,
+      });
+      if (catalog?.products.length) {
+        const drift = blockDrift(d, catalog.products);
+        const n = drift.gone.length + drift.soldOut.length + drift.repriced.length;
+        if (n)
+          out.push({
+            ok: false,
+            text: [
+              drift.soldOut.length ? `${drift.soldOut.length} now out of stock` : "",
+              drift.gone.length ? `${drift.gone.length} no longer in the shop` : "",
+              drift.repriced.length ? `${drift.repriced.length} with a new price` : "",
+            ]
+              .filter(Boolean)
+              .join(", ")
+              .replace(/^./, (c) => c.toUpperCase()) + ": click Refresh products",
+          });
+      }
+    }
+    if (b.type === "offer") {
+      const st = readOfferStamp(b.text2);
+      const live = catalog?.offers.some((o) => o.id === st?.id || o.url === b.url);
+      out.push({
+        ok: !!live || !catalog,
+        text:
+          live || !catalog
+            ? "Offer text is copied word for word from the website"
+            : "This offer is no longer on the website: remove it or choose a current one",
+      });
+    }
+  }
   out.push({
     ok: true,
     text: "Unsubscribe link and sender line are added in the footer",
   });
   return out;
+}
+
+/** Shop feed summary above the content blocks, with one-click product and offer blocks. */
+function ShopStrip({
+  shop,
+  onSale,
+  onOffer,
+}: {
+  shop: CatalogData | null;
+  onSale: () => void;
+  onOffer: () => void;
+}) {
+  if (!shop) return null;
+  if (!shop.products.length)
+    return (
+      <p className="shop-strip empty">
+        Connect the client's online shop on the Home page (Products &amp; offers) to add products
+        with live prices and the offers from its website.
+      </p>
+    );
+  const sale = shop.products.filter(
+    (p) => p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price,
+  ).length;
+  return (
+    <div className="shop-strip" data-testid="shop-strip">
+      <div>
+        <strong>{shop.total.toLocaleString()} products from the shop feed</strong>
+        <small>
+          {sale} on sale · {shop.offers.length} current offer(s) · prices checked {ago(shop.checkedAt)}
+          {shop.stale ? " – refresh on the Home page before sending" : ""}
+        </small>
+      </div>
+      <span>
+        <Button onClick={onSale}>
+          <Plus size={14} /> {sale ? "Add sale picks" : "Add product picks"}
+        </Button>
+        {!!shop.offers.length && (
+          <Button onClick={onOffer}>
+            <Plus size={14} /> Add current offer
+          </Button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function ProductBlockEditor({
+  block,
+  shop,
+  onChange,
+  onRefresh,
+}: {
+  block: Block;
+  shop: CatalogData | null;
+  onChange: (patch: Partial<Block>) => void;
+  onRefresh: () => void;
+}) {
+  const d = readProductBlock(block.text2) || {
+    checkedAt: "",
+    goal: "offers" as PickGoal,
+    items: [],
+  };
+  const products = shop?.products || [];
+  const write = (patch: Partial<ProductBlockData>) =>
+    onChange({ text2: writeProductBlock({ ...d, ...patch }) });
+  const repick = (goal: PickGoal, category: string | undefined, count: number) =>
+    write({
+      goal,
+      category,
+      checkedAt: shop?.checkedAt || d.checkedAt,
+      items: pickProducts(products, goal, { category, count }).map(snap),
+    });
+  const choice = d.goal === "category" && d.category ? "c:" + d.category : d.goal;
+  return (
+    <div className="product-edit">
+      <input
+        value={block.text}
+        aria-label="Product block heading"
+        placeholder="Heading, e.g. Picked for you"
+        onChange={(e) => onChange({ text: e.target.value })}
+      />
+      <div className="product-edit-row">
+        <select
+          aria-label="Which products"
+          value={choice}
+          disabled={!products.length}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.startsWith("c:")) repick("category", v.slice(2), d.items.length || 3);
+            else if (v === "manual") write({ goal: "manual" });
+            else repick(v as PickGoal, undefined, d.items.length || 3);
+          }}
+        >
+          <option value="offers">{PICK_LABEL.offers}</option>
+          <option value="new">{PICK_LABEL.new}</option>
+          {(shop?.categories || []).slice(0, 20).map((c) => (
+            <option key={c.name} value={"c:" + c.name}>
+              Category: {c.name} ({c.count})
+            </option>
+          ))}
+          <option value="manual">{PICK_LABEL.manual}</option>
+        </select>
+        <select
+          aria-label="How many products"
+          value={d.items.length || 3}
+          disabled={!products.length || d.goal === "manual"}
+          onChange={(e) => repick(d.goal, d.category, Number(e.target.value))}
+        >
+          {[2, 3, 4, 6].map((n) => (
+            <option key={n} value={n}>
+              {n} products
+            </option>
+          ))}
+        </select>
+        <Button onClick={onRefresh} disabled={!products.length}>
+          Refresh products
+        </Button>
+      </div>
+      <ul className="product-picks">
+        {d.items.map((p) => (
+          <li key={p.id}>
+            {p.image ? <img src={p.image} alt="" referrerPolicy="no-referrer" /> : <span />}
+            <span className="pp-title">{p.title}</span>
+            <span className="pp-price">
+              {p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price ? (
+                <>
+                  <b>{money(p.salePrice, p.currency)}</b> <s>{money(p.price, p.currency)}</s>
+                </>
+              ) : (
+                <b>{money(p.price, p.currency)}</b>
+              )}
+            </span>
+            <button
+              className="icon-button"
+              aria-label={`Remove ${p.title}`}
+              onClick={() => write({ goal: "manual", items: d.items.filter((x) => x.id !== p.id) })}
+            >
+              <Trash2 size={13} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {d.items.length < 6 && !!products.length && (
+        <select
+          aria-label="Add a product"
+          value=""
+          onChange={(e) => {
+            const p = products.find((x) => x.id === e.target.value);
+            if (p) write({ goal: "manual", checkedAt: shop?.checkedAt || d.checkedAt, items: [...d.items, snap(p)] });
+          }}
+        >
+          <option value="">Add a product…</option>
+          {products
+            .filter((p) => p.availability !== "out_of_stock" && !d.items.some((x) => x.id === p.id))
+            .slice(0, 400)
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title} – {money(p.salePrice ?? p.price, p.currency)}
+              </option>
+            ))}
+        </select>
+      )}
+      <small className="muted">
+        Names, images, prices and links are copied from the shop feed
+        {d.checkedAt ? ` (checked ${ago(d.checkedAt)})` : ""}; out-of-stock products are never picked.
+      </small>
+    </div>
+  );
+}
+
+function OfferBlockEditor({
+  block,
+  offers,
+  onPick,
+}: {
+  block: Block;
+  offers: Offer[];
+  onPick: (o: Offer) => void;
+}) {
+  const st = readOfferStamp(block.text2);
+  const current = offers.find((o) => o.id === st?.id);
+  return (
+    <div className="product-edit">
+      <select
+        aria-label="Which offer"
+        value={current?.id || ""}
+        onChange={(e) => {
+          const o = offers.find((x) => x.id === e.target.value);
+          if (o) onPick(o);
+        }}
+      >
+        {!current && <option value="">Offer no longer listed</option>}
+        {offers.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.title}
+          </option>
+        ))}
+      </select>
+      <blockquote className="offer-quote">{block.text}</blockquote>
+      <small className="muted">
+        Copied word for word from{" "}
+        <a href={block.url} target="_blank" rel="noreferrer noopener">
+          {block.url.replace(/^https:\/\/(www\.)?/, "")}
+        </a>
+        {st ? ` · checked ${ago(st.checkedAt)}` : ""}. Offer text is not edited here, so it always
+        matches the website.
+      </small>
+    </div>
+  );
 }
 
 /** Choose a link by page name from the client's link table, or type another address. */
@@ -1483,7 +1791,9 @@ export function EmailBuilder({
             url,
             ...(type === "columns"
               ? { text2: text2 || "", url2: url2 || "" }
-              : {}),
+              : type === "products" || type === "offer"
+                ? { text2: text2 || "" }
+                : {}),
           })),
         },
       });
@@ -1518,6 +1828,7 @@ export function EmailBuilder({
     );
   };
   const start = (k: string) => {
+    if (k === "shop") return startShop();
     const own = ownStarters[k];
     const st = own || genericStarters(pageFor)[k]!;
     if (own?.theme && themes.some((t) => t.id === own.theme)) {
@@ -1533,7 +1844,87 @@ export function EmailBuilder({
     () => emailHtml(blocks, brand, kit),
     [blocks, brand, kit],
   );
-  const checks = emailChecks(subject, preheader, blocks);
+  const shop = useCatalog(true).data;
+  const checks = emailChecks(subject, preheader, blocks, shop);
+  /** A product block picked from the shop (prices as listed now). */
+  const productBlock = (
+    goal: PickGoal,
+    opts: { category?: string; ids?: string[]; count?: number } = {},
+    heading?: string,
+  ): Omit<Block, "id"> | null => {
+    if (!shop?.products.length) return null;
+    const g: PickGoal = goal === "offers" && !shop.products.some((p) => p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price) ? "new" : goal;
+    const items = pickProducts(shop.products, g, { count: 3, ...opts });
+    if (!items.length) return null;
+    const data: ProductBlockData = {
+      checkedAt: shop.checkedAt || new Date().toISOString(),
+      goal: g,
+      ...(opts.category ? { category: opts.category } : {}),
+      items: items.map(snap),
+    };
+    return {
+      type: "products",
+      text: heading ?? (g === "offers" ? "On sale now" : g === "category" && opts.category ? `Shop ${opts.category}` : "Picked for you"),
+      url: "",
+      text2: writeProductBlock(data),
+    };
+  };
+  const offerBlock = (o: Offer): Omit<Block, "id"> => ({
+    type: "offer",
+    text: `${o.title}\n${o.text}`,
+    url: o.url,
+    text2: JSON.stringify({ id: o.id, checkedAt: o.checkedAt, source: o.source }),
+  });
+  /** Re-picks a product block from today's catalogue with the same choice. */
+  const refreshProducts = (b: Block) => {
+    const d = readProductBlock(b.text2);
+    if (!d || !shop) return;
+    // Same products with today's prices; sold-out or removed ones are replaced by the next best pick.
+    const n = d.items.length || 3;
+    const kept = pickProducts(shop.products, "manual", { ids: d.items.map((x) => x.id), count: 6 }).filter(
+      (p) => p.availability !== "out_of_stock",
+    );
+    const fill = d.goal === "manual" ? [] : pickProducts(shop.products, d.goal, { category: d.category, count: 6 });
+    const items = [...kept, ...fill.filter((p) => !kept.some((k) => k.id === p.id))].slice(0, n);
+    set(b.id, {
+      text2: writeProductBlock({ ...d, checkedAt: shop.checkedAt || new Date().toISOString(), items: items.map(snap) }),
+    });
+  };
+  /** Starter: products and the current offer from the client's own shop, prices as listed now. */
+  const startShop = () => {
+    const n = client.displayName || brand;
+    const picks = productBlock("offers");
+    const offer = shop?.offers.find((o) => o.source === "website") || shop?.offers[0];
+    const onSaleNow = picks && readProductBlock(picks.text2)?.goal === "offers";
+    setSubject(onSaleNow ? `${n}: on sale now, picked for you` : `${n}: picked for you`);
+    setPreheader(
+      onSaleNow
+        ? `A few of the best current savings from the ${n} online shop.`
+        : `A few favourites from the ${n} online shop, with today's prices.`,
+    );
+    setBlocks(
+      [
+        { type: "heading", text: onSaleNow ? "Good finds, now for less" : "Picked for you", url: "" },
+        {
+          type: "text",
+          text: `We've picked a few products from the ${n} online shop we think you'll like. Prices are shown as listed in the shop today.`,
+          url: "",
+        },
+        ...(offer ? [offerBlock(offer)] : []),
+        ...(picks ? [picks] : []),
+        { type: "button", text: "Shop all products", url: pageFor("home") },
+      ].map((b) => ({ ...b, id: newId() })) as Block[],
+    );
+  };
+  const insertBlock = (nb: Omit<Block, "id"> | null) => {
+    if (!nb) return;
+    setBlocks((bs) => {
+      const at = bs.findIndex((x) => x.type === "button");
+      const n = [...bs];
+      n.splice(at < 0 ? n.length : at, 0, { ...nb, id: newId() });
+      return n;
+    });
+  };
   const set = (id: string, patch: Partial<Block>) =>
     setBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   const move = (i: number, d: number) =>
@@ -1637,6 +2028,11 @@ export function EmailBuilder({
                     {v.label}
                   </option>
                 ))}
+                {!!shop?.products.length && (
+                  <option value="shop">
+                    Picked for you – products &amp; offers from the shop
+                  </option>
+                )}
                 <option value="blank">Blank</option>
                 <option value="webinar">Webinar invitation</option>
                 <option value="newsletter">Newsletter</option>
@@ -1788,6 +2184,11 @@ export function EmailBuilder({
                 onChange={(e) => setPreheader(e.target.value)}
               />
             </Field>
+            <ShopStrip
+              shop={shop}
+              onSale={() => insertBlock(productBlock("offers"))}
+              onOffer={() => shop?.offers[0] && insertBlock(offerBlock(shop.offers[0]))}
+            />
             <h3 className="builder-h">Content blocks</h3>
             {blocks.map((b, i) => (
               <div className="block-row" key={b.id}>
@@ -1819,7 +2220,20 @@ export function EmailBuilder({
                     </button>
                   </span>
                 </div>
-                {b.type === "columns" ? (
+                {b.type === "products" ? (
+                  <ProductBlockEditor
+                    block={b}
+                    shop={shop}
+                    onChange={(patch) => set(b.id, patch)}
+                    onRefresh={() => refreshProducts(b)}
+                  />
+                ) : b.type === "offer" ? (
+                  <OfferBlockEditor
+                    block={b}
+                    offers={shop?.offers || []}
+                    onPick={(o) => set(b.id, offerBlock(o))}
+                  />
+                ) : b.type === "columns" ? (
                   <div className="columns-edit">
                     {(
                       [
@@ -1899,12 +2313,29 @@ export function EmailBuilder({
                   "button",
                   "image",
                   "divider",
+                  "products",
+                  "offer",
                 ] as const
               ).map((t) => (
                 <Button
                   key={t}
+                  disabled={
+                    (t === "products" && !shop?.products.length) ||
+                    (t === "offer" && !shop?.offers.length)
+                  }
+                  title={
+                    t === "products" && !shop?.products.length
+                      ? "Connect the shop feed on the Home page first"
+                      : t === "offer" && !shop?.offers.length
+                        ? "No offers found on the website yet"
+                        : undefined
+                  }
                   onClick={() =>
-                    setBlocks((bs) => [
+                    t === "products"
+                      ? insertBlock(productBlock("offers"))
+                      : t === "offer"
+                        ? shop?.offers[0] && insertBlock(offerBlock(shop.offers[0]))
+                        : setBlocks((bs) => [
                       ...bs,
                       {
                         id: newId(),

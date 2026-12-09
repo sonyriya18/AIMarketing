@@ -30,6 +30,7 @@ import { SettingsPage } from "./DataAdmin";
 import { ClientMark } from "./Brand";
 
 import { NewCompanyForm } from "./Provider";
+import { CatalogPanel } from "./Catalog";
 
 export interface Intent {
   tab?: Tab;
@@ -680,6 +681,13 @@ export function Home({
           );
         })}
       </div>
+      {session.products.length > 0 && (
+        <CatalogPanel
+          name={session.workspace!.brand?.displayName || session.workspace!.name}
+          website={session.workspace!.brand?.website}
+          canWrite={session.workspace!.role !== "viewer"}
+        />
+      )}
       {!session.products.length && (
         <Empty
           title={

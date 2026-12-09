@@ -32,6 +32,7 @@ import { FIELDS, template } from "../shared/fields";
 import { registerData } from "./routes-data";
 import { registerWorkflows } from "./routes-workflows";
 import { registerHome } from "./routes-home";
+import { registerCatalog } from "./routes-catalog";
 import { registerProvider } from "./routes-provider";
 import { registerAdvanced } from "./routes-advanced";
 import { registerSso, responsysFor, RESPONSYS_LOGIN } from "./sso";
@@ -832,6 +833,7 @@ export function createApp(db: Database, cfg: Config) {
   registerWorkflows(api, db, cfg);
   registerAdvanced(api, db, cfg);
   registerHome(api, db, cfg);
+  registerCatalog(api, db, cfg);
   registerProvider(api, db, cfg);
   api.get(
     "/audit",

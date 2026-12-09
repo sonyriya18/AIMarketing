@@ -424,7 +424,7 @@ export function registerWorkflows(
         type: z.enum(BLOCK_TYPES),
         text: z.string().max(4000),
         url: z.string().max(500),
-        text2: z.string().max(2000).optional(),
+        text2: z.string().max(8000).optional(),
         url2: z.string().max(500).optional(),
       });
       const v = z

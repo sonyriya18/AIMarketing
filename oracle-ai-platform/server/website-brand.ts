@@ -465,3 +465,6 @@ export async function enrichUnreadCompanies(db: Db) {
   for (const r of rows) await enrichCompany(db, r.id).catch(() => undefined);
   return rows.length;
 }
+
+/** The same pinned, size-limited GET for other public files of the business (shop feeds). */
+export { get as safeGet };

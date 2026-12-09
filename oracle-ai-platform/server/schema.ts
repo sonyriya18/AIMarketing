@@ -22,6 +22,7 @@ export const tenantTables = [
   "feedback",
   "schedules",
   "cross_mappings",
+  "catalogs",
 ];
 export const schema = `
 CREATE TABLE IF NOT EXISTS schema_version(version int PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());
@@ -29,6 +30,7 @@ INSERT INTO schema_version(version) VALUES(2) ON CONFLICT DO NOTHING;
 INSERT INTO schema_version(version) VALUES(3) ON CONFLICT DO NOTHING;
 INSERT INTO schema_version(version) VALUES(4) ON CONFLICT DO NOTHING;
 INSERT INTO schema_version(version) VALUES(5) ON CONFLICT DO NOTHING;
+INSERT INTO schema_version(version) VALUES(6) ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS users(id text PRIMARY KEY,email text UNIQUE NOT NULL,issuer text,subject text,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(issuer,subject));
 CREATE TABLE IF NOT EXISTS workspaces(id text PRIMARY KEY,name text NOT NULL,slug text UNIQUE NOT NULL,logo text,created_at timestamptz DEFAULT now());
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active' CHECK(status IN('active','suspended'));
@@ -67,6 +69,7 @@ CREATE TABLE IF NOT EXISTS investigations(id text PRIMARY KEY,workspace_id text 
 CREATE TABLE IF NOT EXISTS feedback(id text PRIMARY KEY,workspace_id text NOT NULL,source_id text NOT NULL,report_id text REFERENCES reports(id),finding_id text NOT NULL,rule text,verdict text NOT NULL CHECK(verdict IN('useful','dismissed','completed')),reason text NOT NULL DEFAULT '',minutes_spent int CHECK(minutes_spent IS NULL OR minutes_spent BETWEEN 0 AND 10000),created_by text NOT NULL,created_at timestamptz DEFAULT now(),FOREIGN KEY(workspace_id,source_id) REFERENCES sources(workspace_id,id));
 CREATE TABLE IF NOT EXISTS schedules(id text PRIMARY KEY,workspace_id text NOT NULL,source_id text NOT NULL,cadence text NOT NULL CHECK(cadence IN('daily','weekly')),enabled boolean NOT NULL DEFAULT true,next_run_at timestamptz NOT NULL,last_run_at timestamptz,last_report_id text,last_findings jsonb NOT NULL DEFAULT '[]',created_by text NOT NULL,created_at timestamptz DEFAULT now(),UNIQUE(source_id),FOREIGN KEY(workspace_id,source_id) REFERENCES sources(workspace_id,id));
 CREATE TABLE IF NOT EXISTS cross_mappings(id text PRIMARY KEY,workspace_id text NOT NULL REFERENCES workspaces(id),name text NOT NULL,left_source text NOT NULL,left_entity text NOT NULL,left_field text NOT NULL,right_source text NOT NULL,right_entity text NOT NULL,right_field text NOT NULL,normalization text NOT NULL DEFAULT 'exact' CHECK(normalization IN('exact','lowercase-trim')),approved_by text NOT NULL,created_at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS catalogs(workspace_id text PRIMARY KEY REFERENCES workspaces(id),data jsonb NOT NULL,checked_at timestamptz,updated_at timestamptz NOT NULL DEFAULT now(),updated_by text);
 ${tenantTables
   .map(
     (t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;
