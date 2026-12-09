@@ -172,8 +172,8 @@ function planCardsBlock(c: EmailContent, t: { primary: string; accent: string })
       + (p.coverage ? `<div style="margin-top:4px;font-size:12px;color:${t.accent}">${escapeHtml(p.coverage)}</div>` : '')
       + features
       + (p.procedures ? `<div style="font-size:13px;font-weight:bold;color:#333">${escapeHtml(p.procedures)}</div>` : '')
-      + `<div style="margin:12px 0"><a href="${url}" style="display:inline-block;border:1px solid ${t.primary};border-radius:8px;padding:8px 12px;font-size:13px;font-weight:bold;color:${t.primary};text-decoration:none">&#9906; ${escapeHtml(p.button)}</a></div>`
-      + `<div style="font-size:12px;color:#706f6f">${escapeHtml(p.priceFrom)}</div><div style="font-size:24px;line-height:30px;font-weight:bold;color:#333">${escapeHtml(p.price)}</div><div style="font-size:12px;color:#706f6f">${escapeHtml(p.pricePer)}</div>`
+      + `<div style="margin:12px 0"><a href="${url}" style="display:inline-block;border:1px solid ${t.primary};border-radius:8px;padding:8px 12px;font-size:13px;font-weight:bold;color:${t.primary};text-decoration:none">${p.price ? '&#9906; ' : ''}${escapeHtml(p.button)}${p.price ? '' : ' &#8594;'}</a></div>`
+      + (p.price ? `<div style="font-size:12px;color:#706f6f">${escapeHtml(p.priceFrom)}</div><div style="font-size:24px;line-height:30px;font-weight:bold;color:#333">${escapeHtml(p.price)}</div><div style="font-size:12px;color:#706f6f">${escapeHtml(p.pricePer)}</div>` : '')
       + payments
       + `</td></tr></table></td>`;
   };
@@ -188,7 +188,7 @@ function planCardsBlock(c: EmailContent, t: { primary: string; accent: string })
   const day = c.planCardsCheckedAt && Number.isFinite(Date.parse(c.planCardsCheckedAt))
     ? new Date(c.planCardsCheckedAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
-  return `<div data-plan-cards="true" style="margin:18px 0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px">${rows.join('')}</table><p style="margin:4px 0 0;font-size:11px;color:#8a8a8e">Prices as published on ${escapeHtml(host)}${day ? ` on ${day}` : ''}. Check conditions, eligibility and availability on the official website.</p></div>`;
+  return `<div data-plan-cards="true" style="margin:18px 0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px">${rows.join('')}</table><p style="margin:4px 0 0;font-size:11px;color:#8a8a8e">${items.some((p) => p.price) ? 'Prices' : 'Content'} as published on ${escapeHtml(host)}${day ? ` on ${day}` : ''}. ${items.some((p) => p.price) ? 'Check conditions, eligibility and availability on the official website.' : 'See the official website for full and current details.'}</p></div>`;
 }
 
 export function buildEmailRpl(c: EmailContent, o: BuildOptions): string {

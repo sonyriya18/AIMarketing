@@ -25,16 +25,18 @@ export function withWebsiteOffers(template: AmilTemplate, chosen: WebsiteOffer[]
     : others.length > 1
       ? { highlightType: 'offer' as const, highlightLabel: 'Published website offers', highlightValue: others.map((o) => `${o.title}: ${o.text}`).join(' ').slice(0, 1200), highlightNote: 'See the official offers for eligibility and full terms.', secondaryText: '' }
       : {};
-  const published = offers.map((o) => `${o.title}${o.plan ? ` (${o.plan.priceFrom} ${o.plan.price} ${o.plan.pricePer})` : `: ${o.text}`} ${o.landingUrl}`).join('; ');
-  return { ...template, source: `Published website ${plans.length ? 'plans' : 'offer'}: ${offers[0]!.sourceUrl}`, email: { ...email,
+  const published = offers.map((o) => `${o.title}${o.plan?.price ? ` (${[o.plan.priceFrom, o.plan.price, o.plan.pricePer].filter(Boolean).join(' ')})` : o.plan ? '' : `: ${o.text}`} ${o.landingUrl}`).join('; ');
+  const cardsOnly = plans.length > 0 && plans.every((o) => !o.plan!.price);
+  const cardGroup = plans[0]?.plan?.group;
+  return { ...template, source: `Published website ${cardsOnly ? 'pages' : plans.length ? 'plans' : 'offer'}: ${offers[0]!.sourceUrl}`, email: { ...email,
     ...highlight,
     ...(plans.length ? {
       planCardsCheckedAt: plans[0]!.checkedAt,
       planCards: plans.map((o) => ({ name: o.title, url: o.landingUrl, coverage: o.plan!.coverage, features: o.plan!.features, procedures: o.plan!.procedures, priceFrom: o.plan!.priceFrom, price: o.plan!.price, pricePer: o.plan!.pricePer, payments: o.plan!.payments, button: o.plan!.button })),
     } : {}),
-    ctaText: plans.length && !others.length ? (plans.every((o) => o.plan!.group === 'Products') ? 'View these products' : 'View plan details and eligibility') : 'View offer and eligibility', ctaLink: 'WEBSITE_OFFER',
+    ctaText: plans.length && !others.length ? (cardsOnly ? (cardGroup === 'Latest news' ? 'Read the latest news' : cardGroup === 'Brands' ? 'Explore our brands' : 'Find out more') : plans.every((o) => o.plan!.group === 'Products') ? 'View these products' : 'View plan details and eligibility') : 'View offer and eligibility', ctaLink: 'WEBSITE_OFFER',
     cta2Text: email.ctaText, cta2Link: email.ctaLink,
-    legal: `${email.legal} Published ${offers.length > 1 ? 'offers' : 'offer'}: ${published}. Retrieved ${offers[0]!.checkedAt.slice(0, 10)}. Eligibility, availability and full terms must be checked on the official website before launch.`.slice(0, 4000),
+    legal: `${email.legal} Published ${offers.length > 1 ? 'offers' : 'offer'}: ${published}. Retrieved ${offers[0]!.checkedAt.slice(0, 10)}. ${cardsOnly ? 'Check the linked pages are current on the official website before launch.' : 'Eligibility, availability and full terms must be checked on the official website before launch.'}`.slice(0, 4000),
   } };
 }
 

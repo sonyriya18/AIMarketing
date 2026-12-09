@@ -196,7 +196,20 @@ export async function readWebsiteCatalog(website: string, timeoutMs = 25_000): P
       } catch {
         /* no public product list */
       }
-    return buildWebsiteCatalog({ website, html, pageUrl: page.url, checkedAt, commerce, shopify });
+    const catalog = buildWebsiteCatalog({ website, html, pageUrl: page.url, checkedAt, commerce, shopify });
+    // Brand links must still open their own page: drop links that now redirect to the home page.
+    const brands = catalog.products.filter((p) => p.kind === "brand");
+    if (brands.length) {
+      const live = await Promise.allSettled(brands.map((p) => read(new URL(p.url), "text/html,application/xhtml+xml")));
+      const keep = new Map<string, string>();
+      live.forEach((r, i) => {
+        if (r.status !== "fulfilled") return;
+        const final = new URL(r.value.url);
+        if (!/^\/(home|index(\.html?)?)?\/?$/i.test(final.pathname)) keep.set(brands[i]!.id, final.href);
+      });
+      catalog.products = catalog.products.flatMap((p) => (p.kind !== "brand" ? [p] : keep.has(p.id) ? [{ ...p, url: keep.get(p.id)! }] : []));
+    }
+    return catalog;
   } finally {
     clearTimeout(timer);
   }

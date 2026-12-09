@@ -817,6 +817,93 @@ function productOffers(html, pageUrl, checkedAt, shopifyJson) {
   }
   return found;
 }
+var PAGE_GROUPS = { brands: "Brands", news: "Latest news", pages: "Pages" };
+var BRAND_PATH = /^\/(our-)?brands?\/[a-z0-9-]{2,60}\/?$/i;
+var NEWS_PATH = /^\/(news|news-and-media|newsroom|media|blog|blogs|stories|insights|articles|noticias|imprensa|press-releases)\/[a-z0-9-]{8,160}\/?$/i;
+var SKIP_PATH = /(^|\/)(home|index|contact|contact-us|contato|fale-conosco|careers?|jobs|vagas|trabalhe-conosco|privacy[a-z-]*|privacidade|terms[a-z-]*|termos[a-z-]*|legal|cookies?[a-z-]*|login|log-in|signin|sign-in|register|account|my-account|conta|cart|carrinho|checkout|search|busca|sitemap[a-z.]*|accessibility|acessibilidade|investors?|investor-relations|investidores|ri|about|about-us|sobre|quem-somos|news|news-and-media|newsroom|media|blog|blogs|press|imprensa|faq|help|ajuda|wp-admin|wp-login\.php|feed|tag|author)(\/|$)/i;
+var GENERIC_TEXT = /^(learn more|read more|find out more|see more|view more|more|explore|shop now|saiba mais|leia mais|ver mais|veja mais|click here|here|menu|close|open|next|previous|skip to content)$/i;
+var decodeEntities = (v) => v.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => Number(n) <= 1114111 ? String.fromCodePoint(Number(n)) : " ").replace(/&quot;/g, '"').replace(/&apos;|&rsquo;|&lsquo;/g, "\u2019").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+var textOf = (v) => decodeEntities(clean(v)).replace(/\s+/g, " ").trim();
+var meta = (html, names) => {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const key = tag.match(/\b(?:name|property)=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    if (key && names.includes(key)) {
+      const v = tag.match(/\bcontent=["']([^"']*)["']/i)?.[1];
+      if (v && textOf(v)) return textOf(v);
+    }
+  }
+  return "";
+};
+function pageCandidates(html, pageUrl) {
+  const origin = new URL(pageUrl).origin;
+  const body = html.replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<!--[^]*?-->/g, " ");
+  const navs = [...body.matchAll(/<(nav|header)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => m[2]).join(" ");
+  const out = [];
+  const take = (part, navOnly) => {
+    for (const m of part.matchAll(/<a\b[^>]*href=["']([^"'#?]+)["'][^>]*>([\s\S]{1,4000}?)<\/a>/gi)) {
+      let url;
+      try {
+        url = new URL(decodeEntities(m[1]), origin);
+      } catch {
+        continue;
+      }
+      if (url.origin !== origin || url.protocol !== "https:" || /\.(pdf|jpe?g|png|gif|webp|zip|xml|json|docx?|xlsx?)$/i.test(url.pathname)) continue;
+      const path4 = url.pathname.replace(/\/+$/, "") || "/";
+      const text2 = textOf(m[2]).slice(0, 120);
+      const group = BRAND_PATH.test(path4) ? PAGE_GROUPS.brands : NEWS_PATH.test(path4) ? PAGE_GROUPS.news : PAGE_GROUPS.pages;
+      if (group === PAGE_GROUPS.pages && (!navOnly || path4 === "/" || SKIP_PATH.test(path4) || path4.split("/").length > 3)) continue;
+      if (out.some((c) => c.url.replace(/\/+$/, "") === `${origin}${path4}`)) continue;
+      out.push({ url: `${origin}${path4}`, text: GENERIC_TEXT.test(text2) ? "" : text2, group });
+    }
+  };
+  take(navs, true);
+  take(body, false);
+  const limit = { [PAGE_GROUPS.brands]: 8, [PAGE_GROUPS.news]: 6, [PAGE_GROUPS.pages]: 6 };
+  return out.filter((c) => (limit[c.group] = (limit[c.group] ?? 0) - 1) >= 0);
+}
+function pageCards(pages, homeUrl, homeHtml, checkedAt) {
+  const home = new URL(homeUrl);
+  const homeDescription = meta(homeHtml, ["description", "og:description"]);
+  const siteName = meta(homeHtml, ["og:site_name"]);
+  const language = lang(homeHtml).slice(0, 2).toLowerCase();
+  const found = [];
+  const count = {};
+  for (const page of pages) {
+    let url;
+    try {
+      url = new URL(page.url);
+    } catch {
+      continue;
+    }
+    const path4 = url.pathname.replace(/\/+$/, "") || "/";
+    if (url.origin !== home.origin || path4 === "/" || /^\/(home|index(\.html?)?)$/i.test(path4) || found.some((o) => o.landingUrl === url.href)) continue;
+    const group = page.candidate.group;
+    if ((count[group] ?? 0) >= 6) continue;
+    const h1 = page.html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+    const ownTitle = meta(page.html, ["og:title"]) || (h1 ? textOf(h1) : "") || textOf(page.html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+    let title = group === PAGE_GROUPS.news ? ownTitle || page.candidate.text : page.candidate.text || ownTitle;
+    if (siteName) title = title.replace(new RegExp(`\\s*[|\u2013\u2014-]\\s*${siteName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "");
+    title = title.replace(/\s*[|–—]\s*[^|–—]{2,40}$/, "").trim().slice(0, 120);
+    let description = meta(page.html, ["description", "og:description"]);
+    if (description === homeDescription) description = "";
+    if (!description) description = (page.html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/gi) ?? []).map(textOf).find((p) => p.length >= 60 && p.length <= 400) ?? "";
+    if (!title || title.length < 2 || !description || found.some((o) => o.title === title)) continue;
+    const button = group === PAGE_GROUPS.news ? language === "pt" ? "Leia mais" : language === "es" ? "Leer m\xE1s" : "Read more" : language === "pt" ? "Saiba mais" : language === "es" ? "M\xE1s informaci\xF3n" : "Learn more";
+    count[group] = (count[group] ?? 0) + 1;
+    found.push({
+      id: createHash2("sha256").update(`${url.href}:${title}`).digest("hex").slice(0, 24),
+      title,
+      text: description.slice(0, 1200),
+      sourceUrl: url.href,
+      landingUrl: url.href,
+      checkedAt,
+      audience: "unspecified",
+      plan: { coverage: description.slice(0, 200), features: [], procedures: "", priceFrom: "", price: "", pricePer: "", payments: [], button, band: "", group }
+    });
+  }
+  const order = [PAGE_GROUPS.news, PAGE_GROUPS.brands, PAGE_GROUPS.pages];
+  return found.sort((a, b) => order.indexOf(a.plan.group) - order.indexOf(b.plan.group));
+}
 
 // server/modules/insights/business.ts
 function websiteUrl(value) {
@@ -833,7 +920,8 @@ function publicAddress(ip) {
 function sameOfficialOrigin(a, b) {
   return a.protocol === b.protocol && a.port === b.port && a.hostname.replace(/^www\./, "") === b.hostname.replace(/^www\./, "");
 }
-async function readPage(url, signal, redirects = 0, json = false) {
+var BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 CampaignIntelligence/1.0";
+async function readPage(url, signal, redirects = 0, json = false, browser = false) {
   websiteUrl(url.href);
   signal.throwIfAborted();
   const addresses = await Promise.race([
@@ -845,14 +933,19 @@ async function readPage(url, signal, redirects = 0, json = false) {
     const req = request(url, {
       signal,
       family: 4,
-      headers: { "User-Agent": "CampaignIntelligence/1.0 (business website research)", Accept: json ? "application/json" : "text/html", "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8" },
+      headers: { "User-Agent": browser ? BROWSER_UA : "CampaignIntelligence/1.0 (business website research)", Accept: json ? "application/json" : "text/html", "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8" },
       lookup: (_host, _options, callback) => callback(null, addresses[0].address, 4)
     }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
         const next = new URL(res.headers.location, url);
         if (redirects >= 3 || !sameOfficialOrigin(next, url)) return reject(new Error("Website redirects outside the configured origin. Use its final official URL."));
-        readPage(next, signal, redirects + 1, json).then(resolve, reject);
+        readPage(next, signal, redirects + 1, json, browser).then(resolve, reject);
+        return;
+      }
+      if (res.statusCode === 403 && !browser) {
+        res.resume();
+        readPage(url, signal, redirects, json, true).then(resolve, reject);
         return;
       }
       if (res.statusCode !== 200 || !res.headers["content-type"]?.includes(json ? "application/json" : "text/html")) {
@@ -919,6 +1012,7 @@ async function readWebsite(website) {
     const signal = AbortSignal.timeout(2e4);
     let home = await readPage(url, signal);
     url = new URL(home.url);
+    const rawHome = home.html;
     const sources = [];
     const offers = websiteOffers(home.html, home.url, home.url, checkedAt);
     let shopify;
@@ -955,9 +1049,13 @@ async function readWebsite(website) {
     });
     const extra = await Promise.allSettled([...new Set(links)].filter((x) => x !== url.href).slice(0, 2).map((x) => readPage(new URL(x), signal)));
     for (const result of extra) if (result.status === "fulfilled") offers.push(...websiteOffers(result.value.html, result.value.url, result.value.url, checkedAt));
+    const candidates = pageCandidates(rawHome, url.href);
+    const pageSignal = AbortSignal.any([signal, AbortSignal.timeout(1e4)]);
+    const read = await Promise.allSettled(candidates.map(async (candidate) => ({ candidate, ...await readPage(new URL(candidate.url), pageSignal) })));
+    offers.push(...pageCards(read.flatMap((r) => r.status === "fulfilled" ? [r.value] : []), home.url, rawHome, checkedAt));
     sources.push(...[...sources.length ? [] : [home], ...extra.flatMap((x) => x.status === "fulfilled" ? [x.value] : [])].map((p) => ({ url: p.url, text: pageText(p.html) })).filter((p) => p.text.length >= 120));
     if (!sources.length) throw new Error("No readable business content.");
-    return { ...base, status: "ready", sources, offers: [...new Map(offers.map((offer) => [offer.id, offer])).values()].slice(0, 16), message: "Official website content retrieved. Recommendations combine this context with report evidence; proposed actions need validation." };
+    return { ...base, status: "ready", sources, offers: [...new Map(offers.map((offer) => [offer.id, offer])).values()].slice(0, 28), message: "Official website content retrieved. Recommendations combine this context with report evidence; proposed actions need validation." };
   } catch {
     return { ...base, status: "unavailable", message: "The official website could not be read. Recommendations use report data only. Check the URL or try again later." };
   }
@@ -4149,7 +4247,7 @@ var KEY_METRICS = [
 ];
 var ALL_METRICS = [...Object.keys(BASE_DEFS), ...Object.keys(RATE_DEFS)];
 var TREND_METRICS = ["sent", "delivered", "revenue", "unique_open_rate", "total_open_rate", "unique_click_rate", "total_click_rate", "conversion_event_rate", "unsubscribe_rate"];
-function meta(ctx, kind, coverage, warnings, completeThrough) {
+function meta2(ctx, kind, coverage, warnings, completeThrough) {
   return {
     reportId: ctx.reportId,
     kind,
@@ -4211,15 +4309,15 @@ function evidenceFor(values, scope, source, rows, sourceRows, kind = "metric") {
 function pick(values, ids) {
   return ids.filter((id) => values[id]).map((id) => values[id]);
 }
-function campaignRow(meta2, values, agg) {
+function campaignRow(meta3, values, agg) {
   return {
-    ...meta2,
+    ...meta3,
     launchCount: agg?.launches ?? 0,
     firstLaunchDate: agg?.firstLaunch ?? null,
     lastLaunchDate: agg?.lastLaunch ?? null,
-    datasetLaunchCount: meta2.launchCount,
-    datasetFirstLaunchDate: meta2.firstLaunchDate,
-    datasetLastLaunchDate: meta2.lastLaunchDate,
+    datasetLaunchCount: meta3.launchCount,
+    datasetFirstLaunchDate: meta3.firstLaunchDate,
+    datasetLastLaunchDate: meta3.lastLaunchDate,
     metrics: values
   };
 }
@@ -4371,7 +4469,7 @@ async function buildOverview(ctx, req) {
     { key: "domains", label: "Mailbox domains", status: "unavailable", reason: "No domain-level data is imported" }
   ];
   return {
-    meta: meta(ctx, "overview", cur.rows === 0 && cov.status === "complete" ? "no_data" : cov.status, [...warnings, ...quality.warnings.slice(0, 5)], source.coverageEndExclusive ? addDays(source.coverageEndExclusive, -1) : null),
+    meta: meta2(ctx, "overview", cur.rows === 0 && cov.status === "complete" ? "no_data" : cov.status, [...warnings, ...quality.warnings.slice(0, 5)], source.coverageEndExclusive ? addDays(source.coverageEndExclusive, -1) : null),
     source,
     period,
     comparison: cmp,
@@ -4587,7 +4685,7 @@ async function buildWindowOverview(ctx, req) {
   ];
   const unavailable = (key2, label, reason) => ({ key: key2, label, status: "unavailable", reason });
   return {
-    meta: meta(ctx, "overview", "complete", [...warnings, ...conflicts], source.sourceAsOf?.slice(0, 10) ?? null),
+    meta: meta2(ctx, "overview", "complete", [...warnings, ...conflicts], source.sourceAsOf?.slice(0, 10) ?? null),
     source,
     period,
     comparison,
@@ -4705,7 +4803,7 @@ async function buildCampaignReport(ctx, req) {
   }));
   const findings = [...bFindings, ...changeFindings(metrics, "for this campaign in the comparison period"), ...limitationFindings(curM, cov.warning ? [cov.warning] : [])];
   return {
-    meta: meta(ctx, "campaign", cov.status, warnings, source.coverageEndExclusive ? addDays(source.coverageEndExclusive, -1) : null),
+    meta: meta2(ctx, "campaign", cov.status, warnings, source.coverageEndExclusive ? addDays(source.coverageEndExclusive, -1) : null),
     source,
     period,
     campaign: { campaignId: cm.campaignId, externalId: cm.externalId, name: cm.name, channel: cm.channel, program: cm.program },
@@ -4770,7 +4868,7 @@ async function buildComparison(ctx, req) {
     break;
   }
   return {
-    meta: meta(ctx, "comparison", cov.status, issues, source.coverageEndExclusive ? addDays(source.coverageEndExclusive, -1) : null),
+    meta: meta2(ctx, "comparison", cov.status, issues, source.coverageEndExclusive ? addDays(source.coverageEndExclusive, -1) : null),
     source,
     period,
     campaigns,
@@ -4792,8 +4890,8 @@ function stableStringify(v) {
 }
 var sha2562 = (s2) => createHash4("sha256").update(s2).digest("hex");
 function resultHash(result) {
-  const { meta: meta2, ...rest } = result;
-  const { reportId: _r, generatedAt: _g, resultHash: _h, ...m } = meta2;
+  const { meta: meta3, ...rest } = result;
+  const { reportId: _r, generatedAt: _g, resultHash: _h, ...m } = meta3;
   return sha2562(stableStringify({ meta: m, ...rest }));
 }
 async function createReport(db, t, kind, req, clock, dataMode) {
@@ -7448,7 +7546,7 @@ function chatRoutes(deps) {
       let answer;
       let runStatus;
       let aiErr = null;
-      let meta2 = { model: null, inTok: null, outTok: null, ms: 0 };
+      let meta3 = { model: null, inTok: null, outTok: null, ms: 0 };
       const canUseAi = ai.enabled && req.auth.permissions.has("ai.use");
       if (!canUseAi) {
         answer = ruleBasedAnswer(message, pkg, ai.enabled ? "not_permitted" : "disabled");
@@ -7468,7 +7566,7 @@ ${JSON.stringify(thread.history)}
 QUESTION:
 ${message}`;
           const out = await ai.generateJson({ system: SYSTEM_PROMPT, prompt, jsonSchema: INSIGHT_JSON_SCHEMA });
-          meta2 = { model: out.model, inTok: out.inputTokens, outTok: out.outputTokens, ms: Date.now() - started };
+          meta3 = { model: out.model, inTok: out.inputTokens, outTok: out.outputTokens, ms: Date.now() - started };
           const v = validateInsight(parseJson(out.text), pkg);
           if (!v.statements.length) {
             answer = { ...ruleBasedAnswer(message, pkg, "rejected"), rejectedStatements: v.rejected };
@@ -7482,11 +7580,11 @@ ${message}`;
           logger.warn("ai chat failed", { error: aiErr });
           answer = { ...ruleBasedAnswer(message, pkg, "failed"), aiError: aiErr };
           runStatus = "failed";
-          meta2.ms = Date.now() - started;
+          meta3.ms = Date.now() - started;
         }
       }
       const saved = await db.withTenant(t, async (tx) => {
-        const runId = await recordRun(tx, t.workspaceId, { accountId: thread.account_id, purpose: "chat", provider: ai.name, model: meta2.model, status: runStatus, evidenceHash, inTok: meta2.inTok, outTok: meta2.outTok, ms: meta2.ms, error: aiErr, userId: t.userId });
+        const runId = await recordRun(tx, t.workspaceId, { accountId: thread.account_id, purpose: "chat", provider: ai.name, model: meta3.model, status: runStatus, evidenceHash, inTok: meta3.inTok, outTok: meta3.outTok, ms: meta3.ms, error: aiErr, userId: t.userId });
         const text2 = answer.statements.map((s2) => s2.text).join("\n");
         const { rows } = await tx.query(
           `INSERT INTO chat_messages (workspace_id, thread_id, role, content, answer, ai_run_id, created_by) VALUES ($1, $2, 'assistant', $3, $4, $5, $6) RETURNING id, role, content, answer, created_at AS "createdAt"`,

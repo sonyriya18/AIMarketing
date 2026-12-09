@@ -214,3 +214,29 @@ Prices, names and labels are always copied from the website with the date they w
 | `src/content/journeyTemplates.ts`, `src/utils/rplEngine.ts` | "View these products" button for product cards; new footnote wording. |
 | `src/components/AiSummary.tsx` | The website offers summary block. |
 | `tests/unit/website-plans.test.ts` | Personal and business listings, group-size prices, choices per listing, member rules, product cards. |
+
+### Website page cards for every account (2026-12-09, Final-21, at the user's request)
+
+Requested: step 5 showed only "Keep this campaign without an offer" for Endeavour Group and other accounts, while Amil Dental showed many choices. Every account should get useful choices from its own website.
+
+Why it happened: the reader only found plans with prices, products with prices and promotion blocks. Company websites such as Endeavour Group publish none of these, so the list was empty.
+
+What changed in the AI Simulator, step 5:
+
+1. **Page cards from the website's own links.** The home page's links are read for three kinds of cards: *Website news cards: latest articles* (news or blog articles), *Website brand cards* (`/brand/...` pages) and *Website page cards: key pages* (main menu pages, not contact, careers, privacy, terms, log-in, investor or about pages). Up to 6 news, 8 brands and 6 pages are checked.
+2. **Only pages that really open.** Each page is opened. A link that redirects to the home page is dropped (on 9 Dec 2026 eight of the nine Endeavour brand links redirect to the home page, so only *Fulfilled by Endeavour* is kept). The card uses the page's own title and description; a page with no description of its own is left out.
+3. **No prices, no invented text.** Cards have a title, the page description and a "Read more" (news) or "Learn more" button (Portuguese and Spanish sites get "Leia mais"/"Saiba mais" and "Leer más"/"Más información"). The email footnote reads "Content as published on {site} on {date}. See the official website for full and current details." The call-to-action reads "Read the latest news", "Explore our brands" or "Find out more".
+4. **Each choice is labelled** "News:", "Brand:" or "Page:" in the dropdown, and the Summary says how many page cards the website has.
+5. **Sites that refuse unknown readers** (HTTP 403) are read once more with a browser-style client name, as the platform's own website reader already does.
+
+Endeavour Group on 9 Dec 2026: 11 choices (4 news articles, 1 brand, 1 page, plus the group choices). Amil Dental is unchanged: the same 14 choices as before. Websites built only with JavaScript (no readable links in the page) still show no cards.
+
+| File | Change |
+|---|---|
+| `server/modules/insights/business-offers.ts` | New `pageCandidates` and `pageCards`. |
+| `server/modules/insights/business.ts` | Opens the candidate pages (10 seconds at most), adds the cards; one retry as a browser on HTTP 403; up to 28 offers kept. |
+| `shared/business/offers.ts` | Choice labels for news, brand and page cards; `isPageCard`. |
+| `src/components/WebsiteOfferPicker.tsx` | "News:", "Brand:", "Page:" labels; "View official page"; card button note. |
+| `src/content/journeyTemplates.ts`, `src/utils/rplEngine.ts` | Cards without prices: no price area, arrow button, content footnote, matching call-to-action and legal line. |
+| `src/components/AiSummary.tsx` | Page cards in the website offers summary. |
+| `tests/unit/website-pages.test.ts` (new) | Link selection, redirect and duplicate rules, labels, email output. |

@@ -1,7 +1,7 @@
 {
  "created": "2026-12-07T12:24:03.751Z",
  "protectedDir": "AIMarketing",
- "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content, Period dates, and website colours, logo, industry journeys and strategies for Other accounts on 2026-12-08 at the user's request, plus products and offers from the company's online shop on 2026-12-09 at the user's request and website plan cards in the AI Simulator on 2026-12-09 at the user's request and website plans and products for all accounts (Final-20) (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
+ "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content, Period dates, and website colours, logo, industry journeys and strategies for Other accounts on 2026-12-08 at the user's request, plus products and offers from the company's online shop on 2026-12-09 at the user's request and website plan cards in the AI Simulator on 2026-12-09 at the user's request and website plans and products for all accounts (Final-20) and website page cards for every account (Final-21) (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
  "excludedDirs": [
   "node_modules",
   ".git",
@@ -22,7 +22,7 @@
   "/^responsys_credentials\\.env$/",
   "/^config\\/responsys-credentials\\.json$/"
  ],
- "file_count": 191,
+ "file_count": 192,
  "files": [
   {
    "path": ".env.example",
@@ -401,8 +401,8 @@
   },
   {
    "path": "server/modules/insights/business-offers.ts",
-   "bytes": 8563,
-   "sha256": "08c1d9f1e80f77d47cc6cf2da4ba06f70eb71594fdc61564db7fc07af2c182b7"
+   "bytes": 15322,
+   "sha256": "59f5ec726839d1fe339716257575b54fdfc4d3ece6289828cfa6552c364544b1"
   },
   {
    "path": "server/modules/insights/business-strategies.ts",
@@ -411,8 +411,8 @@
   },
   {
    "path": "server/modules/insights/business.ts",
-   "bytes": 9383,
-   "sha256": "6a7e4f515e53d0fd087abff8b47055c5f287e7d1639706e9dbadd58094dcc57d"
+   "bytes": 10424,
+   "sha256": "d1493adb04528cbe32bf94bcef3b145a1b8ca8f889b06834afd3d7d55d1c1865"
   },
   {
    "path": "server/modules/insights/routes.ts",
@@ -501,8 +501,8 @@
   },
   {
    "path": "shared/business/offers.ts",
-   "bytes": 3909,
-   "sha256": "a137d5ccda3393fa6c75c4195202aae3a19aec83b7e00e042af6bdec76fdf214"
+   "bytes": 4436,
+   "sha256": "1fdfe436e1e58a45bd2ab3b2baf86cdc581fbaf897fd50ee931f8237b255da57"
   },
   {
    "path": "shared/contracts/connect.ts",
@@ -611,8 +611,8 @@
   },
   {
    "path": "src/components/AiSummary.tsx",
-   "bytes": 14139,
-   "sha256": "3baf82a436cce68c3c4bc4d4fb9ffcd69d06d37ea7cc9fd1981b2c74406ab8b5"
+   "bytes": 14549,
+   "sha256": "4fcb53bc5d014aea4556f5e1aad50c0473664b273120df52ccbfd84a3a905621"
   },
   {
    "path": "src/components/AnalystChat.tsx",
@@ -691,8 +691,8 @@
   },
   {
    "path": "src/components/WebsiteOfferPicker.tsx",
-   "bytes": 3940,
-   "sha256": "6c0aa86d22aa589b7e9ce8fdbd93c77c3300b65377f4f6e33d7a4859e54b0674"
+   "bytes": 4266,
+   "sha256": "6a14f19bedd8fe0763e83bcaf6be2f4092307dc30dccf62a4fc80fbb152ba578"
   },
   {
    "path": "src/components/WhatIfSimulator.tsx",
@@ -711,8 +711,8 @@
   },
   {
    "path": "src/content/journeyTemplates.ts",
-   "bytes": 14442,
-   "sha256": "dbe051a7bdf133a3235b8242bf64b0a0ed748817409c9e051dacf41c3d86bff4"
+   "bytes": 14858,
+   "sha256": "b3d201462c1f29a6f3f96700b4e4cc3621f16c8de2ea72b7d02ae8e0c1cfda72"
   },
   {
    "path": "src/content/packs.ts",
@@ -806,8 +806,8 @@
   },
   {
    "path": "src/utils/rplEngine.ts",
-   "bytes": 30655,
-   "sha256": "4f41d10a27e345f9b2f5b92d2a855c9dbcc08c63ca7592b8291424014322e88c"
+   "bytes": 30859,
+   "sha256": "90e21e076790f330080bdeac76588552dcd2b48e26192fd5523a9295c0806c40"
   },
   {
    "path": "tests/contract/responsys.test.ts",
@@ -953,6 +953,11 @@
    "path": "tests/unit/website-offers.test.ts",
    "bytes": 4859,
    "sha256": "301dbf6e1d582d22db9fca46da7965f1b1be3f6655042110eefa574cb24cdea2"
+  },
+  {
+   "path": "tests/unit/website-pages.test.ts",
+   "sha256": "8fb7859574a06d4967c0c6cb68bcbd2db5c66bb52180da41c64d1d42ca6a3ef4",
+   "bytes": 5527
   },
   {
    "path": "tests/unit/website-plans.test.ts",

@@ -1,7 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { request } from 'node:https';
 import { isIP } from 'node:net';
-import { planListings, planOffers, plansUrl, productOffers, websiteOffers } from './business-offers';
+import { pageCandidates, pageCards, planListings, planOffers, plansUrl, productOffers, websiteOffers } from './business-offers';
 import type { WebsiteOffer } from '../../../shared/business/offers';
 
 export interface BusinessContext {
@@ -31,7 +31,9 @@ function sameOfficialOrigin(a: URL, b: URL): boolean {
   return a.protocol === b.protocol && a.port === b.port && a.hostname.replace(/^www\./, '') === b.hostname.replace(/^www\./, '');
 }
 
-async function readPage(url: URL, signal: AbortSignal, redirects = 0, json = false): Promise<{ url: string; html: string }> {
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 CampaignIntelligence/1.0';
+
+async function readPage(url: URL, signal: AbortSignal, redirects = 0, json = false, browser = false): Promise<{ url: string; html: string }> {
   websiteUrl(url.href);
   signal.throwIfAborted();
   const addresses = await Promise.race([
@@ -41,16 +43,18 @@ async function readPage(url: URL, signal: AbortSignal, redirects = 0, json = fal
   if (!addresses.length || addresses.some((x) => !publicAddress(x.address))) throw new Error('Website must resolve to public addresses.');
   return new Promise((resolve, reject) => {
     const req = request(url, {
-      signal, family: 4, headers: { 'User-Agent': 'CampaignIntelligence/1.0 (business website research)', Accept: json ? 'application/json' : 'text/html', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8' },
+      signal, family: 4, headers: { 'User-Agent': browser ? BROWSER_UA : 'CampaignIntelligence/1.0 (business website research)', Accept: json ? 'application/json' : 'text/html', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8' },
       lookup: (_host, _options, callback) => callback(null, addresses[0]!.address, 4),
     }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
         const next = new URL(res.headers.location, url);
         if (redirects >= 3 || !sameOfficialOrigin(next, url)) return reject(new Error('Website redirects outside the configured origin. Use its final official URL.'));
-        readPage(next, signal, redirects + 1, json).then(resolve, reject);
+        readPage(next, signal, redirects + 1, json, browser).then(resolve, reject);
         return;
       }
+      // Some sites refuse unknown clients; read the same public page once more as a browser would.
+      if (res.statusCode === 403 && !browser) { res.resume(); readPage(url, signal, redirects, json, true).then(resolve, reject); return; }
       if (res.statusCode !== 200 || !res.headers['content-type']?.includes(json ? 'application/json' : 'text/html')) {
         res.resume();
         reject(new Error(`Website returned HTTP ${res.statusCode ?? 'unknown'} or an unsupported content type.`));
@@ -120,6 +124,7 @@ async function readWebsite(website: string | undefined): Promise<BusinessContext
     const signal = AbortSignal.timeout(20_000);
     let home = await readPage(url, signal);
     url = new URL(home.url);
+    const rawHome = home.html;
     const sources: BusinessContext['sources'] = [];
     const offers = websiteOffers(home.html, home.url, home.url, checkedAt);
     // Products with a published price (structured data, or a Shopify store's public product list).
@@ -152,9 +157,14 @@ async function readWebsite(website: string | undefined): Promise<BusinessContext
     });
     const extra = await Promise.allSettled([...new Set(links)].filter((x) => x !== url.href).slice(0, 2).map((x) => readPage(new URL(x), signal)));
     for (const result of extra) if (result.status === 'fulfilled') offers.push(...websiteOffers(result.value.html, result.value.url, result.value.url, checkedAt));
+    // Cards for the pages the website links to (brands, latest news, key pages): own titles and descriptions, no prices.
+    const candidates = pageCandidates(rawHome, url.href);
+    const pageSignal = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+    const read = await Promise.allSettled(candidates.map(async (candidate) => ({ candidate, ...(await readPage(new URL(candidate.url), pageSignal)) })));
+    offers.push(...pageCards(read.flatMap((r) => r.status === 'fulfilled' ? [r.value] : []), home.url, rawHome, checkedAt));
     sources.push(...[...(sources.length ? [] : [home]), ...extra.flatMap((x) => x.status === 'fulfilled' ? [x.value] : [])].map((p) => ({ url: p.url, text: pageText(p.html) })).filter((p) => p.text.length >= 120));
     if (!sources.length) throw new Error('No readable business content.');
-    return { ...base, status: 'ready', sources, offers: [...new Map(offers.map((offer) => [offer.id, offer])).values()].slice(0, 16), message: 'Official website content retrieved. Recommendations combine this context with report evidence; proposed actions need validation.' };
+    return { ...base, status: 'ready', sources, offers: [...new Map(offers.map((offer) => [offer.id, offer])).values()].slice(0, 28), message: 'Official website content retrieved. Recommendations combine this context with report evidence; proposed actions need validation.' };
   } catch {
     return { ...base, status: 'unavailable', message: 'The official website could not be read. Recommendations use report data only. Check the URL or try again later.' };
   }

@@ -322,6 +322,8 @@ For campaigns like Welcome, Re-engagement, Win-back or Retention, we can include
 
 [For Amil Dental, choose "Website plan cards: Para você, CPF (3)" in the dropdown and tick the box. Then show "Website plan cards: Para sua empresa, CNPJ (5)".]
 
+[For Endeavour Group, open the same dropdown: choose "Website news cards: latest articles (4)" and tick the box. Say: "Accounts without plans get cards from their own website too: the latest news, their brands and key pages, with no prices."]
+
 For Amil Dental, the tool reads the plans published on amildental.com.br: Dental Bronze Doc PF from R$42,42, Prata Clareia PF from R$75,65 and Ouro Orto PF from R$111,77 per month per person. The business plans are there too, for example Dental Bronze Doc "Mensais a partir de R$22,06 por pessoa", with the price for each group size, like "2 a 29 pessoas: R$26,90". We can include one listing's plan cards, all eligible offers, or just one plan. Member-only offers, like Invisalign, are shown but greyed out, because a re-engagement campaign goes to inactive prospects, not members. Once we tick the box, both email layouts show the plan cards, and each card's button opens the official plan page. For Endeavour Group the website offers are for members only, so the email keeps its normal content.
 
 [Point at the preview, then "Copy RPL" and "Download .htm".]

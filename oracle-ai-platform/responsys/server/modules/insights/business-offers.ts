@@ -114,3 +114,86 @@ export function productOffers(html: string, pageUrl: string, checkedAt: string, 
 
 export { planListings };
 type PlanListing = import('../../../shared/business/commerce-plans').PlanListing;
+
+/** Card groups for pages the website links to (no prices): brand pages, news articles, other key pages. */
+export const PAGE_GROUPS = { brands: 'Brands', news: 'Latest news', pages: 'Pages' } as const;
+const BRAND_PATH = /^\/(our-)?brands?\/[a-z0-9-]{2,60}\/?$/i;
+const NEWS_PATH = /^\/(news|news-and-media|newsroom|media|blog|blogs|stories|insights|articles|noticias|imprensa|press-releases)\/[a-z0-9-]{8,160}\/?$/i;
+const SKIP_PATH = /(^|\/)(home|index|contact|contact-us|contato|fale-conosco|careers?|jobs|vagas|trabalhe-conosco|privacy[a-z-]*|privacidade|terms[a-z-]*|termos[a-z-]*|legal|cookies?[a-z-]*|login|log-in|signin|sign-in|register|account|my-account|conta|cart|carrinho|checkout|search|busca|sitemap[a-z.]*|accessibility|acessibilidade|investors?|investor-relations|investidores|ri|about|about-us|sobre|quem-somos|news|news-and-media|newsroom|media|blog|blogs|press|imprensa|faq|help|ajuda|wp-admin|wp-login\.php|feed|tag|author)(\/|$)/i;
+const GENERIC_TEXT = /^(learn more|read more|find out more|see more|view more|more|explore|shop now|saiba mais|leia mais|ver mais|veja mais|click here|here|menu|close|open|next|previous|skip to content)$/i;
+
+const decodeEntities = (v: string) => v.replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n: string) => Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : ' ').replace(/&quot;/g, '"').replace(/&apos;|&rsquo;|&lsquo;/g, '’').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const textOf = (v: string) => decodeEntities(clean(v)).replace(/\s+/g, ' ').trim();
+const meta = (html: string, names: string[]) => {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const key = tag.match(/\b(?:name|property)=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    if (key && names.includes(key)) { const v = tag.match(/\bcontent=["']([^"']*)["']/i)?.[1]; if (v && textOf(v)) return textOf(v); }
+  }
+  return '';
+};
+
+/** Same-site links on the home page that may become cards, in page order (pure; no fetching). */
+export function pageCandidates(html: string, pageUrl: string): { url: string; text: string; group: string }[] {
+  const origin = new URL(pageUrl).origin;
+  const body = html.replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[^]*?-->/g, ' ');
+  const navs = [...body.matchAll(/<(nav|header)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => m[2]!).join(' ');
+  const out: { url: string; text: string; group: string }[] = [];
+  const take = (part: string, navOnly: boolean) => {
+    for (const m of part.matchAll(/<a\b[^>]*href=["']([^"'#?]+)["'][^>]*>([\s\S]{1,4000}?)<\/a>/gi)) {
+      let url: URL;
+      try { url = new URL(decodeEntities(m[1]!), origin); } catch { continue; }
+      if (url.origin !== origin || url.protocol !== 'https:' || /\.(pdf|jpe?g|png|gif|webp|zip|xml|json|docx?|xlsx?)$/i.test(url.pathname)) continue;
+      const path = url.pathname.replace(/\/+$/, '') || '/';
+      const text = textOf(m[2]!).slice(0, 120);
+      const group = BRAND_PATH.test(path) ? PAGE_GROUPS.brands : NEWS_PATH.test(path) ? PAGE_GROUPS.news : PAGE_GROUPS.pages;
+      if (group === PAGE_GROUPS.pages && (!navOnly || path === '/' || SKIP_PATH.test(path) || path.split('/').length > 3)) continue;
+      if (out.some((c) => c.url.replace(/\/+$/, '') === `${origin}${path}`)) continue;
+      out.push({ url: `${origin}${path}`, text: GENERIC_TEXT.test(text) ? '' : text, group });
+    }
+  };
+  take(navs, true);
+  take(body, false);
+  // At most 8 brands, 6 news articles and 6 key pages are read.
+  const limit: Record<string, number> = { [PAGE_GROUPS.brands]: 8, [PAGE_GROUPS.news]: 6, [PAGE_GROUPS.pages]: 6 };
+  return out.filter((c) => (limit[c.group] = (limit[c.group] ?? 0) - 1) >= 0);
+}
+
+/**
+ * Cards for pages the website itself links to: the page's own title and description, its link and
+ * a "learn more" button. Pages that redirect to the home page or repeat another card are dropped.
+ */
+export function pageCards(pages: { candidate: { url: string; text: string; group: string }; url: string; html: string }[], homeUrl: string, homeHtml: string, checkedAt: string): WebsiteOffer[] {
+  const home = new URL(homeUrl);
+  const homeDescription = meta(homeHtml, ['description', 'og:description']);
+  const siteName = meta(homeHtml, ['og:site_name']);
+  const language = lang(homeHtml).slice(0, 2).toLowerCase();
+  const found: WebsiteOffer[] = [];
+  const count: Record<string, number> = {};
+  for (const page of pages) {
+    let url: URL;
+    try { url = new URL(page.url); } catch { continue; }
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    if (url.origin !== home.origin || path === '/' || /^\/(home|index(\.html?)?)$/i.test(path) || found.some((o) => o.landingUrl === url.href)) continue;
+    const group = page.candidate.group;
+    if ((count[group] ?? 0) >= 6) continue;
+    const h1 = page.html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+    const ownTitle = meta(page.html, ['og:title']) || (h1 ? textOf(h1) : '') || textOf(page.html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '');
+    // News link text is often a whole teaser; the article's own title is clearer there.
+    let title = group === PAGE_GROUPS.news ? ownTitle || page.candidate.text : page.candidate.text || ownTitle;
+    if (siteName) title = title.replace(new RegExp(`\\s*[|–—-]\\s*${siteName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i'), '');
+    title = title.replace(/\s*[|–—]\s*[^|–—]{2,40}$/, '').trim().slice(0, 120);
+    let description = meta(page.html, ['description', 'og:description']);
+    if (description === homeDescription) description = '';
+    if (!description) description = (page.html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/gi) ?? []).map(textOf).find((p) => p.length >= 60 && p.length <= 400) ?? '';
+    if (!title || title.length < 2 || !description || found.some((o) => o.title === title)) continue;
+    const button = group === PAGE_GROUPS.news ? (language === 'pt' ? 'Leia mais' : language === 'es' ? 'Leer más' : 'Read more') : (language === 'pt' ? 'Saiba mais' : language === 'es' ? 'Más información' : 'Learn more');
+    count[group] = (count[group] ?? 0) + 1;
+    found.push({
+      id: createHash('sha256').update(`${url.href}:${title}`).digest('hex').slice(0, 24),
+      title, text: description.slice(0, 1200), sourceUrl: url.href, landingUrl: url.href, checkedAt, audience: 'unspecified',
+      plan: { coverage: description.slice(0, 200), features: [], procedures: '', priceFrom: '', price: '', pricePer: '', payments: [], button, band: '', group },
+    });
+  }
+  const order: string[] = [PAGE_GROUPS.news, PAGE_GROUPS.brands, PAGE_GROUPS.pages];
+  return found.sort((a, b) => order.indexOf(a.plan!.group!) - order.indexOf(b.plan!.group!));
+}

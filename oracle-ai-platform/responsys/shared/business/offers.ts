@@ -37,6 +37,14 @@ export function usableWebsiteOffer(offer: WebsiteOffer, strategy: string, now = 
     && !(strategy === 'retention' && offer.audience !== 'members');
 }
 
+/** Card groups that are not price plans, and how the picker names them. */
+const CARD_LABELS: Record<string, string> = { Products: 'Website product cards', Brands: 'Website brand cards', 'Latest news': 'Website news cards: latest articles', Pages: 'Website page cards: key pages' };
+
+/** True for website cards without a published price (brand, news and page cards). */
+export function isPageCard(offer: WebsiteOffer): boolean {
+  return Boolean(offer.plan) && !offer.plan!.price;
+}
+
 /** Picker choices that include several offers at once. */
 export const PLAN_CARDS = '__plans';
 export const ALL_ELIGIBLE = '__all';
@@ -51,7 +59,8 @@ export function planGroups(offers: WebsiteOffer[], strategy: string, now = Date.
     if (hit) hit.count = Math.min(hit.count + 1, 6);
     else out.push({ id: `${PLAN_CARDS}:${group}`, label: group, count: 1 });
   }
-  return out.map((g) => ({ ...g, label: `${g.label === 'Products' ? 'Website product cards' : 'Website plan cards'}${g.label && g.label !== 'Products' && out.length > 1 ? `: ${g.label}` : ''} (${g.count})` }));
+  const plans = out.filter((g) => !CARD_LABELS[g.label]).length;
+  return out.map((g) => ({ ...g, label: CARD_LABELS[g.label] ? `${CARD_LABELS[g.label]} (${g.count})` : `Website plan cards${g.label && plans > 1 ? `: ${g.label}` : ''} (${g.count})` }));
 }
 
 /**
