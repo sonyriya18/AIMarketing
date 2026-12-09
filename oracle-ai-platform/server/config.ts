@@ -24,6 +24,8 @@ export interface Config {
   responsysInternalPort: number;
   responsysHost: string;
   shareAiWithResponsys: boolean;
+  /** Product catalogue from a shop feed (off unless SHOP_FEED=on). */
+  shopFeed: boolean;
   providerAdmins: string[];
   ssoSecret: string;
   allowedHosts: string[];
@@ -172,6 +174,7 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
     ),
     responsysHost,
     shareAiWithResponsys: env.RESPONSYS_SHARE_AI !== "false",
+    shopFeed: String(env.SHOP_FEED || "").trim().toLowerCase() === "on",
     // Platform provider administrators manage client companies and their subscriptions.
     providerAdmins: [
       ...(env.PLATFORM_ADMIN_EMAILS || "").split(","),

@@ -30,7 +30,7 @@ import { SettingsPage } from "./DataAdmin";
 import { ClientMark } from "./Brand";
 
 import { NewCompanyForm } from "./Provider";
-import { CatalogPanel } from "./Catalog";
+import { CatalogPanel, useCatalog } from "./Catalog";
 
 export interface Intent {
   tab?: Tab;
@@ -356,6 +356,8 @@ export function Home({
   onProvider: () => void;
 }) {
   const rStatus = useResponsysStatus(session.products.includes("responsys"));
+  // The product catalogue is optional (SHOP_FEED=on); while it is off the panel is not shown.
+  const shopOn = !!useCatalog(false).data;
   const [home, setHome] = useState<any>(null),
     [error, setError] = useState<unknown>(null),
     [question, setQuestion] = useState(""),
@@ -681,7 +683,7 @@ export function Home({
           );
         })}
       </div>
-      {session.products.length > 0 && (
+      {session.products.length > 0 && shopOn && (
         <CatalogPanel
           name={session.workspace!.brand?.displayName || session.workspace!.name}
           website={session.workspace!.brand?.website}

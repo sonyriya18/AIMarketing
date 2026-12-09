@@ -27,6 +27,7 @@ export default defineConfig({
     env: {
       NODE_ENV: "test",
       AUTH_MODE: "dev",
+      SHOP_FEED: "on",
       PLATFORM_ADMIN_EMAILS: "admin@example.test,consultant@example.test",
       PORT: "3101",
       APP_ORIGIN: "http://localhost:3101",

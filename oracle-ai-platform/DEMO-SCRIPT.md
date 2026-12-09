@@ -1,5 +1,7 @@
 # Demo script: Products & offers across Oracle Responsys, Eloqua, Unity and Infinity
 
+> **Final-18:** the product catalogue is now **turned off by default**, and the Products & offers section is not shown. For the meeting, use `MEETING-SCRIPT.md`. This script applies only after you add `SHOP_FEED=on` to `.env` and restart.
+
 A 12-minute walkthrough with what to **click** and what to **say**.
 The tone is confident and focused on business results: lead with the outcome, then show the proof.
 

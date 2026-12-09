@@ -13,7 +13,13 @@ import type { Brand } from "../shared/clients";
 
 const EMPTY: Catalog = { feed: null, products: [], offers: [], checkedAt: null, skipped: 0, categories: [] };
 
+// The product catalogue is optional and off unless SHOP_FEED=on. While it is off, no screen or
+// application sees a catalogue (an earlier upload stays stored but unused).
+let enabled = false;
+export const shopFeedEnabled = () => enabled;
+
 export async function loadCatalog(db: Database, workspaceId: string): Promise<Catalog> {
+  if (!enabled) return EMPTY;
   return db.tenant(workspaceId, async (tx) => {
     const r = await tx.query("SELECT data FROM catalogs WHERE workspace_id=$1", [workspaceId]);
     return (r.rows[0]?.data as Catalog) || EMPTY;
@@ -57,7 +63,14 @@ export function catalogView(c: Catalog, full = true) {
   };
 }
 
-export function registerCatalog(api: express.Router, db: Database, _cfg: Config) {
+export function registerCatalog(api: express.Router, db: Database, cfg: Config) {
+  enabled = cfg.shopFeed;
+  if (!enabled) {
+    api.all(/^\/catalog(\/.*)?$/, (_req, res) => {
+      res.status(404).json({ error: "The product catalogue is turned off (SHOP_FEED=on turns it on)." });
+    });
+    return;
+  }
   api.get(
     "/catalog",
     asyncRoute(async (req, res) => {

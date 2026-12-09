@@ -12,7 +12,7 @@ Good morning, everyone, and thank you for your time today.
 
 Today I'd like to walk you through a **prototype** we have built. We call it the **CX Marketing AI Intelligence and Activation Hub**.
 
-Before I start, I want to be clear about what this is. This is a working prototype. It runs on our laptop with sample data and with the clients' real websites and product feeds. It is not yet connected to the live Oracle accounts, and it does not send anything to customers. Everything it creates is a draft for review. Connecting it to live Oracle is the next phase.
+Before I start, I want to be clear about what this is. This is a working prototype. It runs on our laptop with sample data and with the clients' real websites. It is not yet connected to the live Oracle accounts, and it does not send anything to customers. Everything it creates is a draft for review. Connecting it to live Oracle is the next phase.
 
 So why did we build this?
 
@@ -28,7 +28,7 @@ We followed three principles while building it. First, every number can be trace
 
 Let me quickly share how I'll go through it.
 
-I'll start with how we choose a client and the home page. Then I'll show how we connect the client's online shop. After that, I'll go through each of the four Oracle applications one by one: Eloqua, Unity, Infinity and Responsys. Then I'll show how work is reviewed and approved. And I'll close with what the prototype covers today and what comes next.
+I'll start with how we choose a client and the home page. Then I'll show how the content follows the client's own website. After that, I'll go through each of the four Oracle applications one by one: Eloqua, Unity, Infinity and Responsys. Then I'll show how work is reviewed and approved. And I'll close with what the prototype covers today and what comes next.
 
 Please feel free to stop me at any point with questions.
 
@@ -44,7 +44,7 @@ We built it this way because our team works for several clients. Each client's d
 
 [Choose Endeavour Group, or Other account and enter the website.]
 
-Once I choose a client, everything changes to that client: the logo, the brand colours, the industry, the website links and the products. For example, if I'm working on Amil Dental, an email will never show Dan Murphy's wine by mistake.
+Once I choose a client, everything changes to that client: the logo, the brand colours, the industry and the website links. For example, if I'm working on Amil Dental, an email will never show Dan Murphy's wine by mistake.
 
 When I choose "Other account" and enter a website, the platform reads the website and picks up the logo, the main brand colour, the industry and the key pages. So we can set up a new client in minutes, without manual work.
 
@@ -70,31 +70,17 @@ Third, "Your work queue". This shows what is waiting for me or my team: drafts t
 
 ---
 
-## 5. Connecting the client's online shop
+## 5. Content that follows the client's website
 
-[Scroll to "Products & offers". Paste the feed address and click "Connect feed", or click "Upload product file".]
+[Stay on the home page. Point at the client's logo and name at the top.]
 
-This is one of the features I'm most excited about. Here we connect the client's online shop.
+Before we go into the applications, one important point about content.
 
-Most retailers already keep a product feed for Google Shopping or for their Shopify store. We simply use that same feed, so there is no new integration project for the client.
+We don't ask the team to type brand details into every tool. The platform reads the client's official website and uses it everywhere: the logo, the brand colours, the industry, the key pages and the website links.
 
-[Point at the summary tiles.]
+So when we build an email in Eloqua or a campaign in Responsys, it already looks and sounds like the client. For example, for Endeavour Group the emails use their navy brand, their own website links and the responsible-service wording that a drinks company needs.
 
-Within seconds we can see the full catalogue: the number of products, the categories, how many are on sale, how many are out of stock, the current website offers, and when we last checked.
-
-[Point at "Current offers".]
-
-These are the live offers from the client's home page. I want to highlight that we copy them **word for word**. We don't rewrite them, and the AI doesn't create offers. Each offer has a link to where we found it and the date we checked it. This protects us from promising something in an email that the website doesn't actually offer.
-
-[Point at the product grid.]
-
-Here are the products, with the current price, the sale price and the discount. We treat prices as fresh for 24 hours. After that, the system warns us before we use them in an email.
-
-For example, if a product's price drops from 299 to 219 dollars on the website, our email will automatically show "Save 27 percent". And if that product sells out tomorrow, the email checks will warn us before we send. So we never promote a product that the customer can't buy.
-
-[Point at "For Responsys".]
-
-And this button exports the whole catalogue in the format of a Responsys supplemental table, which is the product table Responsys can use for personalisation.
+And in Responsys, for campaigns like Welcome or Re-engagement, the platform can include an offer that is published on the client's website. It copies the offer in its original words, links back to the official page, and asks us to confirm the terms before it is used. So we never promise something the website doesn't offer.
 
 ---
 
@@ -154,19 +140,19 @@ There is also a small calculator here for A/B tests. It tells us how many people
 
 ### Email Builder
 
-[Open Email Builder. Choose "Start from" → "Picked for you – products & offers from the shop".]
+[Open Email Builder. Choose "Start from" → one of the client's templates, for example "Endeavour Group – welcome".]
 
 Now the Email Builder. Here we create the actual email, in the client's own brand: their logo, their colours and their website links. In the preview you can see the email exactly as the customer will see it.
 
-I've just created this email in one click, using the shop connection. You can see the current website offer at the top, word for word, then the products with the biggest current savings, with the sale price, the original price and a "Shop now" button. Below the products, there is a line saying the prices are as listed on the website on today's date.
+I've just started this email in one click from a template made for this client. I can add headings, text, buttons, images and columns, and change the subject line and the preview text.
 
 [Point at the Checks panel.]
 
-This "Checks" panel is our safety net. If prices are more than 24 hours old, if a product has sold out, if a price has changed, or if the offer is no longer on the website, it warns us. And one click on "Refresh products" updates everything.
+This "Checks" panel is our safety net before anything goes for review. It checks, for example, that the subject line isn't too long, that the email has a clear call-to-action button, that every link and image is secure, and that images have alternative text for accessibility.
 
 [Open "Refine with AI" and click "Make the tone friendlier".]
 
-Now let me show the AI. I can ask it to improve the email, for example to make the tone friendlier. The AI works like a copywriter. It can improve the words, but it is not allowed to change prices, links or offers. Those blocks are locked. And if the AI tries to add a number that isn't in our email or our sources, the system rejects it.
+Now let me show the AI. I can ask it to improve the email, for example to make the tone friendlier. The AI works like a copywriter. It can improve the words, but it is not allowed to change the links. And if the AI tries to add a number that isn't in our email or our sources, the system rejects it.
 
 When we're happy, we save the email as a draft. Nothing is sent from here.
 
@@ -203,10 +189,6 @@ The tabs are the same as in Eloqua, so I'll focus on what is different here.
 [Open Audience Builder.]
 
 In the Audience Builder, we can describe the audience we want in plain English. For example: "members who bought red wine in the last 90 days but haven't opened an email in 30 days". The platform matches this to the fields this Unity data actually has, and shows how many people match. Then we save it as a draft. Nothing is created in Unity directly.
-
-[Scroll to the product-interest audiences.]
-
-Here are audience ideas from the shop connection. There is one for each main product category, plus "Deal seekers" for people who respond to sales, and "Waiting for stock" for people interested in sold-out items. Each card also suggests which email and which products to send. So we move from one email for everyone to marketing based on what people are interested in.
 
 ### Who can really be reached
 
@@ -250,16 +232,6 @@ Now Infinity. Infinity is Oracle's website and app analytics tool. The key quest
 
 Here we can build a journey, for example: home page, then product page, then add to cart, then checkout, within a time window. We build these funnels only from events with a timestamp, never from report totals, because only events tell us the real order in which people did things.
 
-### Product pages
-
-[Open "Product pages".]
-
-This screen joins website traffic with the shop catalogue, which most retailers don't have today.
-
-Each product page is tagged. "Sold out, still visited" means demand we are losing right now. "On sale, few visits" means a discount that nobody is seeing. And "Popular" means good products to feature in emails.
-
-For example, if a sold-out product still gets a lot of visits every week, the recommendation is a back-in-stock alert, and showing similar products that are in stock on that page.
-
 ### Journey flow and Journey What-If
 
 [Open Journey Flow, then "Journey What-If".]
@@ -282,7 +254,7 @@ And in Infinity, the simulator is about conversions. For example, with 20,000 se
 
 Finally, Responsys. Responsys is Oracle's tool for consumer marketing at scale: personalised emails and journeys for retail and consumer brands.
 
-I want to mention that the Responsys module is the application our team lead built. We have kept it exactly as it is, and we have an automatic check that confirms the code is unchanged. What the platform adds around it is the client account, the logo and brand, and the products from the shop. Its tabs appear in the same top bar, so it still feels like one product.
+I want to mention that the Responsys module is the application our team lead built. We have kept it exactly as it is, and we have an automatic check that confirms the code is unchanged. What the platform adds around it is the client account, the logo and the brand. Its tabs appear in the same top bar, so it still feels like one product.
 
 ### Summary
 
@@ -316,19 +288,21 @@ And step seven shows the expected opens, clicks and conversions for this send, c
 
 So, to explain the difference simply: Eloqua is B2B, so its simulator follows the long road from click to revenue. Responsys is consumer marketing, so its simulator plans the whole campaign, from strategy to send.
 
-### Creating the campaign with products
+### Creating the campaign
 
-[Click "Create campaign". Scroll to "Products & offers from the shop". Choose "Biggest savings", 3 products, then "Use offer".]
+[In step five, choose a campaign and its template. Then click "Create campaign".]
 
-From the simulator we click "Create campaign", and the campaign builder opens in the client's brand.
+From the simulator we choose one of the recommended campaigns and its email template, and click "Create campaign". The campaign builder opens in the client's brand, with the content already written for this client.
 
-Here, the same shop products and offers are available. I can choose "Biggest savings", choose three products, and with one click use the current website offer, word for word.
+[If the campaign is Welcome or Re-engagement, show "Include a published website offer".]
+
+For some campaigns, like Welcome or Re-engagement, we can include an offer published on the client's website. It is copied in the original words, and we tick a box to confirm we have checked the terms.
 
 [Point at the preview, then "Copy RPL" and "Download .htm".]
 
 And we can copy the RPL code or download the HTML. RPL is Responsys's own personalisation language, so this output is ready for Responsys.
 
-For example, for Endeavour Group: the strategy says win back members who haven't bought in 90 days. We remove the opt-outs, plan the send for Thursday evening before the weekend, and the email shows the three biggest wine savings this week together with the exact offer from the home page.
+For example, for Endeavour Group: the strategy says win back members who haven't bought in 90 days. We remove the opt-outs, plan the send for Thursday evening before the weekend, and the email comes out in Endeavour Group's brand, ready for review.
 
 ### Analyze, Compare and Ask AI
 
@@ -378,7 +352,7 @@ We use clear, published rules for the recommendations, such as "sold out but sti
 
 We use AI where it is strongest: writing and improving emails, summaries, answers and strategy text.
 
-And we have guardrails around it. The AI cannot invent numbers, cannot change prices, links or offers, and treats documents as information only. If a client doesn't allow AI, the platform still works fully with the rules and formulas.
+And we have guardrails around it. The AI cannot invent numbers, cannot change links, and treats documents as information only. If a client doesn't allow AI, the platform still works fully with the rules and formulas.
 
 ---
 
@@ -386,13 +360,13 @@ And we have guardrails around it. The AI cannot invent numbers, cannot change pr
 
 To be transparent, let me share what this prototype does today and what it doesn't do yet.
 
-Today, it works on exported data and on the client's real website and product feed. The engagement numbers in this demo are sample data. It creates drafts only, and does not send anything to Oracle. And for now, all customers see the same product picks.
+Today, it works on exported data and on the client's real website. The engagement numbers in this demo are sample data. It creates drafts only, and does not send anything to Oracle.
 
 For the next phases, we propose three steps.
 
 Phase two: connect to the live Oracle accounts, and add a "Send to Oracle" step that only works after approval.
 
-Phase three: make it more personal and predictive. That means products picked for each customer based on what they viewed or bought, predicted scores such as who is likely to buy or likely to leave, and automatic back-in-stock and price-drop emails.
+Phase three: make it more personal and predictive. That means connecting the client's product list so emails can show products picked for each customer, predicted scores such as who is likely to buy or likely to leave, and automatic back-in-stock and price-drop emails.
 
 And our suggestion is to start with a pilot for one brand: connect the live data and measure the results over one campaign cycle.
 
@@ -402,7 +376,7 @@ And our suggestion is to start with a pilot for one brand: connect the live data
 
 To sum up: we took four separate Oracle tools and gave the team one place to see what matters, understand why, and act on it.
 
-Every number is traceable. The AI helps us write, but it never invents facts. And nothing goes live without approval. The client's own brand and products drive every channel, with real prices and real offers.
+Every number is traceable. The AI helps us write, but it never invents facts. And nothing goes live without approval. And the client's own brand and website drive the content in every channel.
 
 Thank you. I'm happy to take any questions.
 
@@ -418,11 +392,11 @@ Short spoken answers for likely questions.
 
 **If someone asks, "Can the AI make mistakes?"**
 
-"It can write wording that isn't perfect, which is why a person approves every draft. But it cannot change numbers, prices or links. The system blocks that, not just the instructions we give the AI."
+"It can write wording that isn't perfect, which is why a person approves every draft. But it cannot invent numbers or change links. The system blocks that, not just the instructions we give the AI."
 
 **If someone asks, "Why not just use Oracle's own reports?"**
 
-"Oracle's reports are very good inside each tool. What we add is the layer across the tools: one priority list, evidence from more than one tool, and the next action. And we keep the client's brand and products consistent everywhere."
+"Oracle's reports are very good inside each tool. What we add is the layer across the tools: one priority list, evidence from more than one tool, and the next action. And we keep the client's brand consistent everywhere."
 
 **If someone asks, "Why are the simulators different in each app?"**
 
@@ -430,11 +404,11 @@ Short spoken answers for likely questions.
 
 **If someone asks, "Are these real client numbers?"**
 
-"No. The engagement numbers are sample data for the demo. The brand, the website, the products and the offers are real."
+"No. The engagement numbers are sample data for the demo. The client's brand and website are real."
 
 **If someone asks, "How long does it take to set up a new client?"**
 
-"We enter the website, and the brand, industry and key pages are picked up automatically. Then we connect the product feed and upload the exports. A demo-ready setup takes minutes."
+"We enter the website, and the brand, industry and key pages are picked up automatically. Then we upload the exports from the Oracle tools. A demo-ready setup takes minutes."
 
 **If someone asks something you don't know:**
 

@@ -4,7 +4,7 @@ This guide explains every screen: **what it is, why we built it that way, what t
 Use it with `DEMO-SCRIPT.md` (the 12-minute click path). This guide is the deeper "why" behind each click.
 
 > All numbers in the examples below are **example numbers** to explain the idea. In the call, say "for example".
-> The sample data in the app is labelled synthetic. Products, prices and offers come from the real shop feed.
+> The sample data in the app is labelled synthetic. The client's brand and website are real.
 
 ---
 
@@ -26,7 +26,7 @@ Use it with `DEMO-SCRIPT.md` (the 12-minute click path). This guide is the deepe
 
 > "Most marketing teams use four Oracle tools: Responsys, Eloqua, Unity and Infinity. Each tool has its own data, its own reports and its own login. So the team spends its time **collecting** numbers instead of **acting** on them.
 >
-> We built one hub on top of all four. You choose the client, and every app shows that client's brand, website and products. The platform tells you **what needs attention, why, and what to do next**. And it builds the email, audience or journey as a draft for approval.
+> We built one hub on top of all four. You choose the client, and every app shows that client's brand and website. The platform tells you **what needs attention, why, and what to do next**. And it builds the email, audience or journey as a draft for approval.
 >
 > Three principles: **every number is traceable, the AI never invents facts, and nothing goes live without approval.**"
 
@@ -63,11 +63,11 @@ Say this early. It answers most of the "why is it different?" questions before a
 
 **Why we built it this way:**
 - **One platform, many clients.** An agency or consulting team works for several brands. Each client's data is kept separate in the database (row-level security), so one client can never see another's data.
-- **Content follows the account.** The logo, colours, industry, website links and products all switch with the client. So an email for Amil Dental never shows Dan Murphy's wine.
+- **Content follows the account.** The logo, colours, industry and website links all switch with the client. So an email for Amil Dental never shows Dan Murphy's wine.
 - **Subscriptions.** Each client sees only the Oracle tools it pays for.
 
 **What to say:**
-> "The first decision is *which client*. Everything after that is in that client's context: brand, industry, website, products. That's how we stop the classic mistake of the wrong logo or the wrong offer in an email."
+> "The first decision is *which client*. Everything after that is in that client's context: brand, industry, website. That's how we stop the classic mistake of the wrong logo or the wrong offer in an email."
 
 **Example:**
 > "If I choose *Other account* and enter a retailer's website, the platform reads the site: logo, brand colour, industry and key pages. Every email, audience and journey then speaks that brand's language, with no manual setup."
@@ -95,21 +95,16 @@ Say this early. It answers most of the "why is it different?" questions before a
 **What it is:** follow-ups waiting for you or your team (drafts to approve, action plans, investigations).
 **Why:** insight without follow-through is wasted. This turns findings into owned tasks.
 
-### 4d. "Products & offers" (the shop connection)
-**What it is:** connect the client's product feed (Google Merchant, Shopify, CSV or JSON). The platform shows products, categories, sale prices, stock, and the live offers from the website's home page.
-
-**Why we built it this way:**
-- **No new integration project.** Retailers already keep this feed for Google Shopping or Shopify.
-- **Offers are copied word for word**, with the date we checked them and a link to the source. Marketing can't accidentally promise something the website doesn't.
-- **Prices count as fresh for 24 hours.** After that, emails warn you before sending.
-
+### 4d. Content that follows the client's website
+**What it is:** the platform reads the client's official website: logo, brand colours, industry, key pages and links. Every email, campaign and audience uses them.
+**Why:** nobody has to type brand details into four tools, and every channel looks and sounds like the client.
 **What to say:**
-> "This is the single source of truth for products. Every channel, whether email, audience or analytics, now uses the same prices and the same offers, each with a date stamp."
+> "We don't set up the brand four times. The website is the source, and every channel follows it."
 
 **Example:**
-> "Say a tent drops from $299 to $219 on the website. The email builder shows *Save 27%* automatically. If the tent sells out tomorrow, the email checks warn us before we send. No more emails promoting sold-out products."
+> "For Endeavour Group, emails use their navy brand, their own website links and the responsible-service line a drinks company needs. In Responsys, Welcome and Re-engagement campaigns can include an offer published on their website, copied word for word, after we confirm the terms."
 
-**For Responsys button:** downloads the whole catalogue as a CSV file in the format of a Responsys **supplemental table** (a product table Responsys can use for personalisation).
+**Product catalogue (optional, turned off):** a client's product feed can be switched on later (`SHOP_FEED=on`) for product blocks in emails. It's not needed for the demo.
 
 ---
 
@@ -216,15 +211,14 @@ Main tabs: Summary · AI Simulator · **Analyze Campaign / Nurture** · **Compar
 **Key features and why:**
 | Feature | Why |
 |---|---|
-| **Start from** templates, including "Picked for you: products & offers from the shop" | A first draft in seconds, not hours |
-| **Blocks** (header, text, button, image, products, offer…) | Same building idea as Eloqua's own editor, so it's familiar |
+| **Start from** templates made for the client (for example "Endeavour Group – welcome") | A first draft in seconds, not hours |
+| **Blocks** (heading, text, bullet list, columns, button, image, divider) | Same building idea as Eloqua's own editor, so it's familiar |
 | **Refine with AI** (for example "make the tone friendlier") | AI polishes wording; **links stay, and no new numbers can be added** |
-| **Products and offer blocks are locked** | The AI may keep or remove them but **never rewrite** them, because prices and offers must match the source |
-| **Checks panel** | Stops sending with stale prices (more than 24 hours old), sold-out products, changed prices or an expired offer |
+| **Checks panel** | Checks subject length, preview text, a clear call-to-action button, secure links and images, and image alternative text |
 | **Nothing is sent** | Drafts only, approved by another person |
 
 **What to say:**
-> "The AI is the copywriter, not the pricing team. It can make the words better. It can't touch a price, a link or an offer."
+> "The AI is the copywriter, not the fact-checker. It can make the words better. It can't change a link or invent a number."
 
 **Example:**
 > "For Amil Dental, I ask: *Make the subject line warmer for HR managers.* The AI rewrites the line. If it tried to add '50% off', the system would block it, because 50% isn't in our email or our sources."
@@ -268,11 +262,7 @@ Main tabs: Summary · AI Simulator · **Analyze Data / Audience** · **Compare A
 **Example:**
 > "*Members who bought red wine in the last 90 days but haven't opened an email in 30 days.* The AI maps that to the fields this Unity instance actually has and shows the count."
 
-### 7b. Product-interest audiences (from the shop)
-Ready-made audience ideas: one per top category (for example *Tents browsers*), plus **Deal seekers** and **Waiting for stock**. Each one comes with an activation idea (which email, which products).
-> "We turn the catalogue into segments based on intent. People who want tents get tents, not a generic newsletter."
-
-### 7c. Activation plan: "Who can really be reached?"
+### 7b. Activation plan: "Who can really be reached?"
 **What it shows:** people reachable by **email**, by **SMS**, on **any channel**, the **recommended channel**, and **why people can't be reached**: no contact field, consent denied, consent expired, no consent record, missing fields. Also destinations, identity and data quality, and countries.
 
 **Why:** an audience of 100,000 is useless if only 30,000 can legally be contacted. This is the number that matters.
@@ -283,15 +273,15 @@ Ready-made audience ideas: one per top category (for example *Tents browsers*), 
 **Example (example numbers):**
 > "50,000 in the audience. 31,000 reachable by email. 6,000 blocked because consent expired. That's a re-permission campaign waiting to happen."
 
-### 7d. Customer profile
+### 7c. Customer profile
 One person across every linked record: merged fields, consent and audiences. **Every lookup is recorded in the audit log** (privacy).
 > "This is the 360° customer view. And because it shows personal data, every lookup is logged, which privacy laws like GDPR expect."
 
-### 7e. Identity flow
+### 7d. Identity flow
 A diagram of how source records join into one profile.
 > "If identity matching is weak, every audience is wrong. This shows the join quality."
 
-### 7f. Unity AI Simulator: the reach chain
+### 7e. Unity AI Simulator: the reach chain
 **Inputs (measured):** ready members, blocked only by fields, blocked only by consent, blocked by both. **Assumptions:** what share of missing fields you'll fix, and what share of consent you'll verify.
 **Result:** projected ready members and how many more people you can reach.
 
@@ -308,29 +298,17 @@ A diagram of how source records join into one profile.
 
 Main tabs: Summary · AI Simulator · **Analyze Journey** · **Compare Journeys / Cohorts** · **Journey Flow** · **Ask Infinity AI**
 
-### 8a. Product pages (shop + web)
-**What it shows:** web traffic joined to the catalogue. Tags:
-- **Sold out, still visited:** demand we're losing.
-- **On sale, few visits:** a discount nobody sees.
-- **Popular:** good candidates for "Picked for you" emails.
-
-**What to say:**
-> "Most retailers see web analytics and the catalogue separately. Joined together, they tell you what to *do*."
-
-**Example:**
-> "A sold-out tent still gets 1,200 sessions a week. Action: a back-in-stock alert, plus similar tents in stock on that page."
-
-### 8b. Journey flow and "Pages to look at first"
+### 8a. Journey flow and "Pages to look at first"
 How visitors move between pages, and the pages with the highest bounce rate (among pages with enough entries). **Improve this journey with AI** suggests fixes.
 > "We only flag pages with enough traffic, so we don't panic about a page with 5 visits."
 
-### 8c. Journey What-If
+### 8b. Journey What-If
 **What it is:** the measured funnel (for example *home → product → cart → checkout*). You improve one step's continuation rate and see the projected conversions. AI suggests **what to test** on that step, backed by page evidence for each step.
 **Why:** it shows which step is worth fixing first. Improving the worst step usually gives the biggest gain.
 **What to say:**
 > "The AI suggestions are labelled *proposals to test, not facts*. We measure the step again after each change. That's how a mature optimisation team works."
 
-### 8d. Infinity AI Simulator: the conversion chain
+### 8c. Infinity AI Simulator: the conversion chain
 **Formula:** extra conversions = sessions × (new rate − baseline rate); value = extra conversions × your value per conversion.
 **Worked example (example numbers):** 20,000 sessions; conversion rises from **2.0% to 2.5%** → **100 extra conversions** × $80 average order → **$8,000 hypothetical value**.
 
@@ -339,7 +317,7 @@ How visitors move between pages, and the pages with the highest bounce rate (amo
 ## Part 9. Responsys (B2C: campaigns and journeys)
 
 **Important to say first:**
-> "The Responsys module is our team lead's own application, embedded as it is. We kept its code unchanged and protected it with an automatic check. The platform adds the account, the logo and the shop products around it."
+> "The Responsys module is our team lead's own application, embedded as it is. We kept its code unchanged and protected it with an automatic check. The platform adds the account, the logo and the brand around it."
 
 **Why it looks a bit different:** it's a separate, proven application. Rebuilding it would add risk and no value. **Its tabs are shown in the platform bar**, so it still feels like one product.
 
@@ -362,14 +340,14 @@ Account-level performance and an AI summary of what's working and what isn't.
 
 ### 9c. Campaign builder (after "Create campaign")
 - Email fields in the client's brand (Endeavour Group, Amil Dental or any other account).
-- **Products & offers from the shop:** choose *Biggest savings* or *Featured products*, 2, 3, 4 or 6 products, and **Use offer**, which fills the offer box with the exact website wording.
+- **Website offer (Welcome and Re-engagement campaigns):** include an offer published on the client's website, in its original words, after ticking that the terms were checked.
 - **Copy RPL / Download .htm:** RPL is Responsys's own personalisation language, so the output is **Responsys-ready**.
 
 **What to say:**
-> "From *what should we do?* to *a ready Responsys email* in one screen. The strategy comes from data, the audience is honest, the email is in the brand, and the products are live from the shop."
+> "From *what should we do?* to *a ready Responsys email* in one screen. The strategy comes from data, the audience is honest, and the email is in the client's brand."
 
 **Example (Endeavour Group):**
-> "The strategy says *win back lapsed members*. The audience is members with no purchase in 90 days, minus opt-outs. Launch Thursday 6 pm, because past sends show that's strongest before the weekend. Then the email shows the three biggest wine savings this week and the exact home-page offer."
+> "The strategy says *win back lapsed members*. The audience is members with no purchase in 90 days, minus opt-outs. Launch Thursday 6 pm, because past sends show that's strongest before the weekend. Then the email comes out in Endeavour Group's brand, ready for review."
 
 ### 9d. Analyze Campaign, Compare Campaigns, Ask AI
 Same ideas as Part 5: a deep dive into one campaign, a fair battlecard comparison, and grounded questions. Ask AI also knows your **last simulator scenario**, so you can ask: "Is this plan realistic compared with our best campaign?"
@@ -405,7 +383,7 @@ Same ideas as Part 5: a deep dive into one campaign, a fair battlecard compariso
 | Numbers, rates, funnels | **Exact formulas** on the data | Numbers must be exact and auditable; AI is not used for maths |
 | Recommendations and insights | **Published rules** (for example "sold out but still visited") | Explainable: you can see *why* something was flagged |
 | Writing emails, summaries, answers, strategy text | **AI (large language model)** | This is where AI is strongest: language |
-| Safety | **Guardrails**: no invented numbers, locked prices and links, playbooks read as data only | Trust: one wrong price in an email costs more than the AI saves |
+| Safety | **Guardrails**: no invented numbers, links kept as they are, playbooks read as data only | Trust: one wrong number in an email costs more than the AI saves |
 
 **What to say:**
 > "We use AI where it's strongest, language and reasoning, and exact rules where accuracy matters, like numbers and prices. That's a deliberate design choice. Enterprise clients need explainable recommendations, not a black box."
@@ -431,8 +409,8 @@ Same ideas as Part 5: a deep dive into one campaign, a fair battlecard compariso
 |---|---|
 | Runs on exported data, not live Oracle connections | "Phase 1 proves the value on exports. Phase 2 connects live APIs. The connection screens and states are already built." |
 | Nothing is pushed to Oracle | "By design: drafts and approval first. 'Send to Oracle with approval' is the next phase." |
-| Demo engagement data is synthetic | "The engagement numbers are demo data. The brand, website, products and offers are real." |
-| Product picks are the same for everyone | "Next: products picked for each person from what they viewed or bought, using Responsys supplemental tables and Unity product interest." |
+| Demo engagement data is synthetic | "The engagement numbers are demo data. The client's brand and website are real." |
+| No product recommendations yet | "Next: connect the client's product list, then products picked for each person from what they viewed or bought, using Responsys supplemental tables and Unity product interest." |
 | Mostly rules, not machine-learning predictions | "Next: predicted scores, like likely to buy or likely to leave, using Oracle's own scoring where the client has it." |
 
 **Roadmap line to close with:**
@@ -446,16 +424,16 @@ Same ideas as Part 5: a deep dive into one campaign, a fair battlecard compariso
 |---|---|
 | "Why not just use Oracle's own dashboards?" | "Oracle's dashboards are excellent inside each tool. We add the layer *across* tools: one priority list, combined evidence and the next action. And we keep the client's brand and products consistent everywhere." |
 | "Is this replacing Oracle?" | "No. It sits on top of Oracle and makes the team faster in it. Oracle stays the system that sends and stores." |
-| "Can the AI make mistakes?" | "It can write imperfect wording, so a human approves every draft. It can't change numbers, prices or links. Those are blocked by the system, not just by a prompt." |
+| "Can the AI make mistakes?" | "It can write imperfect wording, so a human approves every draft. It can't invent numbers or change links. Those are blocked by the system, not just by a prompt." |
 | "Which AI model do you use?" | "The administrator connects the AI provider with a secure key, which is never shown on screen. The platform also runs fully without AI, with rules and formulas, if a client doesn't allow AI." |
 | "How do you know a recommendation is right?" | "Each one shows its evidence, the next step and **how to measure success**. We treat it as a hypothesis and confirm it with the measurement or an A/B test." |
 | "What if data is missing?" | "We show *unavailable*, never zero, and the Summary lists which export would fill the gap." |
-| "How long to set up a new client?" | "Enter the website: brand, industry and pages are read automatically. Connect the product feed and upload exports. A demo-ready workspace takes minutes, not weeks." |
+| "How long to set up a new client?" | "Enter the website: brand, industry and pages are read automatically. Upload the exports. A demo-ready workspace takes minutes, not weeks." |
 | "Why do Unity counts differ from Responsys counts?" | "Responsys counts **messages sent**, so one person can receive many. Unity counts **people**. We label both clearly so nobody mixes them up." |
 | "Why is open rate not the main KPI?" | "Privacy features, like Apple Mail, open emails automatically, which inflates opens. We focus on clicks, conversions and pipeline, and we note the open-rate caveat." |
-| "What about GDPR or privacy?" | "Customer data stays in the client's Oracle. We store product data and exported metrics per client, with audit logs, and every profile lookup is logged." |
-| "Can it work for clients without an online shop?" | "Yes. Everything works without a shop. The product features switch on when a feed is connected." |
-| "What did *you* build vs the team lead?" | "Responsys is the team lead's application, kept unchanged. The platform around it (accounts, branding, Eloqua, Unity, Infinity, shop connection, AI guardrails) is the new part, built to plug into it." |
+| "What about GDPR or privacy?" | "Customer data stays in the client's Oracle. We store exported metrics per client, with audit logs, and every profile lookup is logged." |
+| "Can it use the client's products?" | "Yes, as an option. A product catalogue from the client's feed can be switched on for product blocks in emails. We kept it off for now so the prototype stays simple." |
+| "What did *you* build vs the team lead?" | "Responsys is the team lead's application, kept unchanged. The platform around it (accounts, branding, Eloqua, Unity, Infinity, website content, AI guardrails) is the new part, built to plug into it." |
 
 ---
 
@@ -485,5 +463,5 @@ Same ideas as Part 5: a deep dive into one campaign, a fair battlecard compariso
 
 > "To sum up, we took four separate Oracle tools and gave the team one place to **see what matters, understand why, and act**.
 > Every number is traceable. The AI writes but never invents. And nothing goes live without approval.
-> The client's own brand and products drive every channel, with real prices and real offers.
+> The client's own brand and website drive the content in every channel.
 > The next step is a pilot with one brand: connect the live feeds and measure the uplift over one campaign cycle."

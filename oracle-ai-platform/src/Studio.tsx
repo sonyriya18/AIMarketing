@@ -2323,7 +2323,7 @@ export function EmailBuilder({
                   "products",
                   "offer",
                 ] as const
-              ).map((t) => (
+              ).filter((t) => shop || (t !== "products" && t !== "offer")).map((t) => (
                 <Button
                   key={t}
                   disabled={

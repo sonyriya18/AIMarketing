@@ -131,3 +131,23 @@ describe("products in emails and insights", () => {
     expect(email.blocks[1]).toEqual(productBlock);
   });
 });
+
+describe("shop feed switch", () => {
+  it("is off by default; while off no catalogue is loaded and the routes answer 404", async () => {
+    const { config } = await import("../server/config");
+    const { registerCatalog, loadCatalog, shopFeedEnabled } = await import("../server/routes-catalog");
+    const express = (await import("express")).default;
+    const base = { NODE_ENV: "test", SESSION_SECRET: "test-session-secret-at-least-32-characters", ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") };
+    expect(config(base).shopFeed).toBe(false);
+    expect(config({ ...base, SHOP_FEED: "on" }).shopFeed).toBe(true);
+    const router = express.Router();
+    registerCatalog(router, null as any, config(base));
+    expect(shopFeedEnabled()).toBe(false);
+    const c = await loadCatalog(null as any, "any-workspace");
+    expect(c.products).toEqual([]);
+    expect(c.offers).toEqual([]);
+    const app = express().use("/api", router);
+    const res = await (await import("supertest")).default(app).get("/api/catalog");
+    expect(res.status).toBe(404);
+  });
+});

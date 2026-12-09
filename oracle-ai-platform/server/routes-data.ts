@@ -3,7 +3,7 @@
 import express from "express";
 import { clientDocuments } from "./brand";
 import { clientEvent, clientExample, plainSampleNames } from "./examples-client";
-import { loadCatalog } from "./routes-catalog";
+import { loadCatalog, shopFeedEnabled } from "./routes-catalog";
 import { catalogDocument, sampleProductPaths } from "../shared/products";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -110,7 +110,9 @@ export async function approvedDocuments(
     const w = await tx.query("SELECT name,brand FROM workspaces WHERE id=$1", [
       workspace,
     ]);
-    const cat = await tx.query("SELECT data FROM catalogs WHERE workspace_id=$1", [workspace]);
+    const cat = shopFeedEnabled()
+      ? await tx.query("SELECT data FROM catalogs WHERE workspace_id=$1", [workspace])
+      : { rows: [] as any[] };
     const shop = cat.rows[0]?.data ? catalogDocument(cat.rows[0].data, w.rows[0]?.brand?.displayName || w.rows[0]?.name) : null;
     return [...k.rows, ...clientDocuments(w.rows[0]?.name, w.rows[0]?.brand), ...(shop ? [shop] : [])];
   });
