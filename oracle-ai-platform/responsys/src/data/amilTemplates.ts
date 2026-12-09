@@ -18,6 +18,8 @@
  * them to your billing PET before launch.
  */
 
+import type { ShopProduct } from '../../shared/contracts/drafts';
+
 export type TemplateChannel = 'Email' | 'SMS' | 'WebPush';
 export type CampaignTopic =
   | 'cart'
@@ -77,6 +79,10 @@ export interface EmailContent {
   statsBand: boolean; // Amil facts band (members, service points, years)
   legal: string;
   theme: 'purple' | 'cyan' | 'navy' | 'green' | 'gold';
+  /** Products from the company's shop feed (prices as listed on productsCheckedAt). */
+  productsTitle?: string;
+  productsCheckedAt?: string;
+  products?: ShopProduct[];
 }
 
 export interface SmsContent {

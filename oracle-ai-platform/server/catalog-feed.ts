@@ -234,8 +234,10 @@ export function websiteOffers(html: string, pageUrl: string, checkedAt: string):
   for (const b of blocks) {
     const inner = b[2] ?? b[1] ?? "";
     const heading = plain(inner.match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i)?.[1], 160);
-    const body = plain(inner, 600);
-    if (!heading || body.length < 20 || !PROMO.test(`${heading} ${body}`)) continue;
+    // The offer's own sentences: its paragraphs, or the block text without its heading.
+    const paras = [...inner.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => plain(m[1], 600)).filter(Boolean);
+    const body = (paras.length ? paras.join(" ") : plain(inner.replace(/<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/i, " "), 600)).slice(0, 600);
+    if (!heading || body.length < 12 || !PROMO.test(`${heading} ${body}`)) continue;
     const href = inner.match(/<a\b[^>]*href="([^"]+)"/i)?.[1];
     let url = pageUrl;
     try {

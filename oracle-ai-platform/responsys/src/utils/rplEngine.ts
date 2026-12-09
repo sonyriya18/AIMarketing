@@ -119,6 +119,41 @@ export interface BuildOptions {
   brand?: BrandKit;
 }
 
+/** Products from the company's shop feed: image, name, price (sale price first) and a link. */
+function productsBlock(c: EmailContent, t: { primary: string; accent: string }): string {
+  const items = (c.products || []).filter((p) => /^https:\/\//i.test(p.url)).slice(0, 6);
+  if (!items.length) return '';
+  const cols = items.length === 2 || items.length === 4 ? 2 : Math.min(3, items.length);
+  const money = (v: number | undefined, cur?: string) => {
+    if (v === undefined) return '';
+    const sym: Record<string, string> = { AUD: 'A$', USD: 'US$', NZD: 'NZ$', EUR: '€', GBP: '£', BRL: 'R$', CAD: 'C$', SGD: 'S$', INR: '₹' };
+    const c2 = (cur || '').toUpperCase();
+    return `${sym[c2] || (c2 ? c2 + ' ' : '')}${v.toLocaleString('en-AU', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  };
+  const card = (p: (typeof items)[number]) => {
+    const sale = p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price;
+    const price = sale
+      ? `<strong style="color:${t.accent}">${escapeHtml(money(p.salePrice, p.currency))}</strong> <span style="color:#8a8a8e;text-decoration:line-through;font-size:12px">${escapeHtml(money(p.price, p.currency))}</span>`
+      : `<strong style="color:${t.primary}">${escapeHtml(money(p.price, p.currency))}</strong>`;
+    const url = escapeHtml(p.url);
+    return `<td class="stack" valign="top" width="${Math.floor(100 / cols)}%" style="padding:6px"><table role="presentation" width="100%" style="border:1px solid #e6e8f0;border-radius:10px;background:#ffffff"><tr><td style="padding:0">${
+      p.image && /^https:\/\//i.test(p.image) ? `<a href="${url}"><img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.title)}" width="100%" style="display:block;width:100%;height:auto;border:0;border-radius:10px 10px 0 0"></a>` : ''
+    }</td></tr><tr><td style="padding:10px 12px 14px;font-family:Arial,sans-serif">${sale ? `<span style="display:inline-block;background:${t.accent};color:#fff;font-size:11px;font-weight:bold;padding:2px 7px;border-radius:10px;margin-bottom:6px">Save ${Math.round((1 - p.salePrice! / p.price!) * 100)}%</span><br>` : ''}<a href="${url}" style="font-size:14px;line-height:19px;font-weight:bold;color:#333;text-decoration:none">${escapeHtml(p.title)}</a><div style="margin:6px 0 8px;font-size:14px">${price}</div><a href="${url}" style="font-size:13px;font-weight:bold;color:${t.primary};text-decoration:none">Shop now &rsaquo;</a></td></tr></table></td>`;
+  };
+  const rows: string[] = [];
+  for (let i = 0; i < items.length; i += cols) rows.push(`<tr>${items.slice(i, i + cols).map(card).join('')}</tr>`);
+  let host = '';
+  try {
+    host = new URL(items[0]!.url).hostname.replace(/^www\./, '');
+  } catch {
+    /* no host */
+  }
+  const day = c.productsCheckedAt && Number.isFinite(Date.parse(c.productsCheckedAt))
+    ? new Date(c.productsCheckedAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
+  return `<div data-shop-products="true" style="margin:18px 0 6px">${c.productsTitle ? `<p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:18px;font-weight:bold;color:${t.primary}">${escapeHtml(c.productsTitle)}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px">${rows.join('')}</table><p style="margin:4px 0 0;font-size:11px;color:#8a8a8e">Prices and availability as listed on ${escapeHtml(host)}${day ? ` on ${day}` : ''}; they may change.</p></div>`;
+}
+
 export function buildEmailRpl(c: EmailContent, o: BuildOptions): string {
   const brand = o.brand ?? DEFAULT_BRAND;
   // Other accounts use the colours read from their own website instead of the stock theme.
@@ -303,6 +338,7 @@ ${trust}
  ${ht === 'offer' ? highlight : ''}
  ${c.bulletsTitle || bullets ? `${c.bulletsTitle ? f(c.bulletsTitle, 'bulletsTitle', 'p', `margin:12px 0 4px;font-size:15px;font-weight:bold;color:${t.primary}`) : ''}<table role="presentation" width="100%" style="background:#f8f9ff;border-radius:10px"><tr><td style="padding:6px 14px"><table role="presentation" width="100%">${bullets}</table></td></tr></table>` : ''}
  ${ht !== 'offer' ? highlight : ''}
+ ${productsBlock(c, t)}
  <table role="presentation" width="100%" class="cta" style="margin:20px 0 8px"><tr><td align="center">
   <a href="\${clickthrough('${c.ctaLink}')}" style="display:inline-block;background:${t.accent};color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;text-decoration:none;padding:15px 36px;border-radius:30px">${f(c.ctaText, 'ctaText')}</a>
  </td></tr>${

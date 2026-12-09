@@ -150,3 +150,20 @@ The platform reads the account's official website (logo, colours, description, m
 | `tests/unit/journeys.test.ts`, `tests/unit/industry-strategies.test.ts` (new) | Industry journeys, drafts, colours, logo and strategies. |
 
 Platform side: `server/responsys-link.ts` sends the profile when the account is opened and updates it whenever the website is read again (the account's uploads, drafts and scenarios stay).
+
+### Products and offers from the company's online shop (2026-12-09, at the user's request)
+
+Requested: connect the client's online shop feed and use its products and offers in every app, Responsys included. Amil and Endeavour Group content is unchanged.
+
+The platform reads the shop feed (Google Merchant XML, Shopify store, CSV or JSON) and the offers published on the official website. When the account is opened, it adds `brand.profile.shop` to the Responsys account: up to 12 in-stock products (biggest savings first; name, link, image, price, sale price, currency, category) and up to 4 website offers, copied word for word, with the time they were checked.
+
+| File | Change |
+|---|---|
+| `shared/contracts/drafts.ts` | Email content may hold up to 6 shop products (`products`, `productsTitle`, `productsCheckedAt`). Product links and images must be HTTPS. Local validation checks product links against the allowed link domains and warns when prices were checked more than a day ago. |
+| `server/modules/identity/routes.ts` | The account profile accepts an optional, strictly validated `shop` (products and offers). |
+| `src/lib/types.ts`, `src/data/amilTemplates.ts` | Types for the shop and for products in an email. |
+| `src/utils/rplEngine.ts` | A product grid (image, name, sale and list price, "Save N%", "Shop now") under the highlight box, with the line "Prices and availability as listed on {shop} on {date}; they may change." Nothing is shown without products. |
+| `src/components/CampaignBuilder.tsx` | A "Products & offers from the shop" panel in the email editor: biggest savings or featured products (2, 3, 4 or 6), a heading, and one click to use a website offer in the "Website offer" highlight box. |
+| `tests/unit/shop-products.test.ts` (new) | Product cards, prices, dates, HTTPS-only links and validation warnings. |
+
+Platform side: `server/responsys-link.ts` sends the shop with the profile; `GET /api/catalog/responsys.csv` downloads the whole catalogue as a Responsys supplemental table (`PRODUCT_CATALOG.csv`) for teams that build product recommendations in Responsys itself.

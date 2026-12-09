@@ -24,6 +24,7 @@ import { audit } from '../audit/audit';
 import { logger } from '../../observability/logger';
 import { websiteUrl } from '../insights/business';
 import { INDUSTRIES } from '../../../shared/business/industry';
+import { ShopProductSchema } from '../../../shared/contracts/drafts';
 
 const EmailSchema = z.string().trim().toLowerCase().email().max(254);
 
@@ -317,6 +318,15 @@ export function identityRoutes(cfg: AppConfig, db: Db): Router {
             logo: z.string().max(300_000).regex(/^(https:\/\/[^\s"'<>]+|data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[a-z0-9+/=]+)$/i, 'Use an HTTPS or image data logo').optional(),
             summary: z.string().trim().max(600).optional(),
             pages: z.array(z.object({ label: z.string().trim().min(1).max(60), url: z.string().trim().max(500).regex(/^https:\/\/[^\s"'<>]+$/i) }).strict()).max(8).optional(),
+            // The company's shop feed: featured products and offers copied word for word.
+            shop: z
+              .object({
+                checkedAt: z.string().max(40),
+                products: z.array(ShopProductSchema).max(12),
+                offers: z.array(z.object({ title: z.string().trim().min(1).max(160), text: z.string().trim().max(600), url: z.string().trim().max(1000).regex(/^https:\/\/[^\s"'<>]+$/i) }).strict()).max(4),
+              })
+              .strict()
+              .optional(),
           })
           .strict()
           .optional(),

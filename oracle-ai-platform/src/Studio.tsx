@@ -31,6 +31,7 @@ import {
 import { api } from "./api";
 import { Button, Empty, ErrorBox, Field, Panel } from "./ui";
 import { ago, useCatalog, type CatalogData } from "./Catalog";
+import { ProductAudiences, ProductPages } from "./ProductInsights";
 import {
   PICK_LABEL,
   blockDrift,
@@ -2602,6 +2603,13 @@ export function AudienceBuilder({
           ))}
         </div>
       )}
+      <ProductAudiences
+        brand={client.displayName || source.name}
+        onUse={(q) => {
+          setRequest(q);
+          check(conds, { request: q });
+        }}
+      />
       <div className="cond-head">
         People who match
         <select
@@ -3114,11 +3122,16 @@ export function StudioTab({
   if (view === "compare")
     return <StudioCompare studio={studio!} onOpen={onSelect} />;
   return (
-    <DeepDive
-      studio={studio!}
-      selected={selected}
-      onSelect={onSelect}
-      onAsk={onAsk}
-    />
+    <>
+      {source.app === "infinity" && !selected && (
+        <ProductPages studio={studio!} onSelect={onSelect} />
+      )}
+      <DeepDive
+        studio={studio!}
+        selected={selected}
+        onSelect={onSelect}
+        onAsk={onAsk}
+      />
+    </>
   );
 }

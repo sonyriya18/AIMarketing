@@ -9,6 +9,8 @@
 //   4. the person's session opens that workspace and the browser lands on the account's Summary.
 // No Responsys code or data is changed outside its API. Every step is best-effort: if one fails,
 // Responsys simply shows its own screen for that step.
+import { loadCatalog } from "./routes-catalog";
+import { pickProducts, snap, type Catalog, type ProductSnap } from "../shared/products";
 import http from "node:http";
 import type { Database } from "./db";
 import type { Config } from "./config";
@@ -311,7 +313,7 @@ export async function prepareResponsys(
   const list: { id: string; name: string; brand?: Record<string, any> }[] = Array.isArray(accounts.data)
     ? accounts.data
     : [];
-  const profile = responsysProfile(brand);
+  const profile = responsysProfile(brand, await loadCatalog(db, who.workspaceId).catch(() => null));
   const wanted = (
     brand.responsysAccount ||
     brand.displayName ||
@@ -414,8 +416,31 @@ function stable(v: unknown): string {
  * main pages the platform read from the official website. Client templates (Endeavour Group,
  * Amil Dental) have their own content in Responsys and send nothing.
  */
-export function responsysProfile(brand: Brand) {
+export function responsysProfile(brand: Brand, catalog?: Catalog | null) {
   if (brand.template) return undefined;
+  // The shop feed: up to 12 in-stock products (biggest savings first) and up to 4 website offers.
+  const shopProducts = catalog
+    ? [...pickProducts(catalog.products, "offers", { count: 6 }), ...pickProducts(catalog.products, "new", { count: 6 })]
+        .filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i)
+        .slice(0, 12)
+        .map((p) => {
+          const s = snap(p);
+          const out: ProductSnap = { ...s, id: s.id.slice(0, 200), title: s.title.slice(0, 200), ...(s.currency ? { currency: s.currency.slice(0, 3) } : {}) };
+          // Responsys accepts addresses up to 1,000 characters.
+          if (out.image && out.image.length > 1000) delete out.image;
+          if (out.category) out.category = out.category.slice(0, 80);
+          return out;
+        })
+        .filter((p) => p.url.length <= 1000 && p.title.trim())
+    : [];
+  const shopOffers = (catalog?.offers || [])
+    .filter((o) => o.source === "website" && /^https:\/\/[^\s"'<>]+$/i.test(o.url))
+    .slice(0, 4)
+    .map((o) => ({ title: o.title.slice(0, 160), text: o.text.slice(0, 600), url: o.url }));
+  const shop =
+    catalog && (shopProducts.length || shopOffers.length)
+      ? { checkedAt: catalog.checkedAt || new Date().toISOString(), products: shopProducts, offers: shopOffers }
+      : undefined;
   const hex = (v?: string) =>
     v && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined;
   const logoOk = (v?: string) =>
@@ -435,6 +460,7 @@ export function responsysProfile(brand: Brand) {
     logo: logoOk(brand.logos?.primary) || logoOk(brand.logoSource),
     summary: brand.summary?.replace(/\s+/g, " ").trim().slice(0, 600) || undefined,
     pages: pages.length ? pages : undefined,
+    shop,
   };
   return Object.fromEntries(
     Object.entries(out).filter(([, v]) => v !== undefined),
@@ -445,6 +471,11 @@ export function responsysProfile(brand: Brand) {
     logo?: string;
     summary?: string;
     pages?: { label: string; url: string }[];
+    shop?: {
+      checkedAt: string;
+      products: ProductSnap[];
+      offers: { title: string; text: string; url: string }[];
+    };
   };
 }
 

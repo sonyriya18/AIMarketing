@@ -7,6 +7,22 @@
 import { z } from 'zod';
 
 const text = (max: number) => z.string().max(max);
+const httpsUrl = z.string().max(1000).regex(/^https:\/\/[^\s"'<>]+$/i);
+
+/** A product from the company's shop feed, as shared by the platform (prices as listed then). */
+export const ShopProductSchema = z
+  .object({
+    id: text(200),
+    title: z.string().min(1).max(200),
+    url: httpsUrl,
+    image: httpsUrl.optional(),
+    price: z.number().nonnegative().optional(),
+    salePrice: z.number().nonnegative().optional(),
+    currency: z.string().max(3).optional(),
+    category: text(80).optional(),
+  })
+  .strict();
+export type ShopProduct = z.infer<typeof ShopProductSchema>;
 
 export const EmailContentSchema = z
   .object({
@@ -34,6 +50,10 @@ export const EmailContentSchema = z
     statsBand: z.boolean(),
     legal: text(4000),
     theme: z.enum(['purple', 'cyan', 'navy', 'green', 'gold']),
+    // Products copied from the company's shop feed (via the platform), with the date checked.
+    productsTitle: text(120).optional(),
+    productsCheckedAt: text(40).optional(),
+    products: z.array(ShopProductSchema).max(6).optional(),
   })
   .strict();
 
@@ -131,6 +151,13 @@ export function validateDraft(content: DraftContent, opts: { knownTokens: string
   const e = content.email;
   for (const [k, v] of Object.entries(e)) if (typeof v === 'string') scan('email', k, v);
   e.bullets.forEach((b, i) => scan('email', `bullets.${i}`, b));
+  // Shop products: links checked like any other; prices older than a day need a refresh.
+  (e.products || []).forEach((p, i) => scan('email', `products.${i}`, `${p.url} ${p.image || ''}`));
+  if (e.products?.length) {
+    const t = Date.parse(e.productsCheckedAt || '');
+    if (!Number.isFinite(t) || Date.now() - t > 24 * 3600_000)
+      warnings.push({ channel: 'email', field: 'products', severity: 'warning', message: 'Product prices were checked more than a day ago; refresh the shop feed in the platform and re-pick the products before launch' });
+  }
   if (content.customEmailCode) {
     scan('email', 'customEmailCode', content.customEmailCode);
     if (/<script\b|\son\w+\s*=|javascript:/i.test(content.customEmailCode)) errors.push({ channel: 'email', field: 'customEmailCode', severity: 'error', message: 'Scripts and inline event handlers are not allowed in email HTML' });

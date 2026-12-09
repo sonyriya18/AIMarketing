@@ -42,6 +42,12 @@ export interface AccountProfile {
   logo?: string;
   summary?: string;
   pages?: { label: string; url: string }[];
+  /** The company's shop feed (from the platform): featured products and current website offers. */
+  shop?: {
+    checkedAt: string;
+    products: import('../../shared/contracts/drafts').ShopProduct[];
+    offers: { title: string; text: string; url: string }[];
+  };
 }
 
 export interface Account {

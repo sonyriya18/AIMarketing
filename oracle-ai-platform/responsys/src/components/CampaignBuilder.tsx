@@ -15,7 +15,8 @@ import { TOPIC_LABEL } from '../data/amilTemplates';
 import { THEMES, buildEmailRpl, buildPushJson, removeAccents, renderRpl, smsStats } from '../utils/rplEngine';
 import { EmailFrame, PushDesktop, PushMobile, SmsPhone, PhoneShell } from './TemplatePreviews';
 import { packFor, rankPackTemplates, type ContentPack } from '../content/packs';
-import type { Account, DraftContent, LocalValidation } from '../lib/types';
+import type { Account, AccountProfile, DraftContent, LocalValidation } from '../lib/types';
+import type { ShopProduct } from '../../shared/contracts/drafts';
 import type { JourneyRecord } from '../../shared/scenario/journeys';
 import { apiSend, ApiError } from '../lib/api';
 import {
@@ -396,7 +397,7 @@ export const CampaignBuilder: React.FC<{ input: BuilderInput; canEdit: boolean; 
                       </button>
                       {manualOpen && (
                         <fieldset disabled={customCode !== null || !canEdit} className="space-y-3 disabled:opacity-50 px-3 pb-3">
-                          <EmailFields email={email} setField={setEmailField} setEmail={setEmail} subjectLen={subjectLen} pack={pack} tokens={tokens} hasFacts={brand.facts.length > 0} hasApp={Boolean(brand.appBanner)} hasTrust={brand.trustItems.length > 0} />
+                          <EmailFields email={email} setField={setEmailField} setEmail={setEmail} subjectLen={subjectLen} pack={pack} tokens={tokens} hasFacts={brand.facts.length > 0} hasApp={Boolean(brand.appBanner)} hasTrust={brand.trustItems.length > 0} shop={input.account.brand?.profile?.shop} />
                           <label className="flex items-center gap-2 text-xs">
                             <input type="checkbox" checked={prefsLink} onChange={(e) => setPrefsLink(e.target.checked)} />
                             “Fewer emails” link in footer
@@ -585,6 +586,75 @@ const HIGHLIGHT_OPTIONS: { v: HighlightType; l: string }[] = [
   { v: 'offer', l: 'Website offer' },
 ];
 
+/** Products and offers from the company's shop feed (shared by the platform), copied as listed. */
+const ShopPanel: React.FC<{
+  shop: NonNullable<AccountProfile['shop']>;
+  email: EmailContent;
+  setEmail: React.Dispatch<React.SetStateAction<EmailContent>>;
+}> = ({ shop, email, setEmail }) => {
+  const sale = (p: ShopProduct) => (p.salePrice !== undefined && p.price !== undefined && p.salePrice < p.price ? 1 - p.salePrice / p.price : 0);
+  const [mode, setMode] = useState<'sale' | 'featured'>(shop.products.some((p) => sale(p) > 0) ? 'sale' : 'featured');
+  const pick = (n: number, m = mode) => {
+    const list = m === 'sale' ? [...shop.products].filter((p) => sale(p) > 0).sort((a, b) => sale(b) - sale(a)) : shop.products;
+    setEmail((p) => ({
+      ...p,
+      products: list.slice(0, n),
+      productsTitle: p.productsTitle || (m === 'sale' ? 'On sale now' : 'Picked for you'),
+      productsCheckedAt: shop.checkedAt,
+    }));
+  };
+  const count = email.products?.length || 0;
+  const day = Number.isFinite(Date.parse(shop.checkedAt)) ? new Date(shop.checkedAt).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  return (
+    <div className="rounded-lg border border-[#e8dcc9] p-2 space-y-2" data-testid="shop-panel">
+      <div className="text-xs font-bold">Products &amp; offers from the shop</div>
+      <div className="text-[10px] text-[#8a7668]">
+        {shop.products.length} featured products and {shop.offers.length} website offer(s) shared from the platform{day ? `, checked ${day}` : ''}. Prices and offer text are copied exactly as listed.
+      </div>
+      {shop.products.length > 0 && (
+        <div className="flex gap-2">
+          <select aria-label="Which products" value={mode} onChange={(e) => { const m = e.target.value as 'sale' | 'featured'; setMode(m); if (count) pick(count, m); }} className="flex-1 text-xs rounded-lg border border-[#e8dcc9] px-2 py-1 bg-white">
+            <option value="sale">Biggest savings</option>
+            <option value="featured">Featured products</option>
+          </select>
+          <select aria-label="How many products" value={count} onChange={(e) => { const n = Number(e.target.value); if (n) pick(n); else setEmail((p) => ({ ...p, products: [], productsTitle: '', productsCheckedAt: '' })); }} className="flex-1 text-xs rounded-lg border border-[#e8dcc9] px-2 py-1 bg-white">
+            <option value={0}>No products</option>
+            {[2, 3, 4, 6].map((n) => <option key={n} value={n}>{n} products</option>)}
+          </select>
+        </div>
+      )}
+      {count > 0 && (
+        <label className="block text-xs font-bold">
+          Products heading
+          <input value={email.productsTitle || ''} maxLength={120} onChange={(e) => setEmail((p) => ({ ...p, productsTitle: e.target.value }))} className="mt-1 w-full text-xs rounded-lg border border-[#e8dcc9] px-2 py-1 bg-white font-normal" />
+        </label>
+      )}
+      {shop.offers.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {shop.offers.map((o) => (
+            <button
+              key={o.url + o.title}
+              type="button"
+              onClick={() =>
+                setEmail((p) => ({
+                  ...p,
+                  highlightType: 'offer',
+                  highlightLabel: o.title,
+                  highlightValue: o.text,
+                  highlightNote: `As published on ${o.url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '')}${day ? ` (checked ${day})` : ''}.`,
+                }))
+              }
+              className="text-[11px] font-semibold rounded-full border border-[#e8dcc9] px-2 py-0.5 bg-white cursor-pointer"
+            >
+              Use offer: {o.title}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const EmailFields: React.FC<{
   email: EmailContent;
   setField: (path: string, v: string) => void;
@@ -595,7 +665,8 @@ const EmailFields: React.FC<{
   hasFacts: boolean;
   hasApp: boolean;
   hasTrust: boolean;
-}> = ({ email, setField, setEmail, subjectLen, pack, tokens, hasFacts, hasApp, hasTrust }) => {
+  shop?: AccountProfile['shop'];
+}> = ({ email, setField, setEmail, subjectLen, pack, tokens, hasFacts, hasApp, hasTrust, shop }) => {
   const lastFocus = useRef<{ path: string; el: HTMLInputElement | HTMLTextAreaElement } | null>(null);
   const bind = (path: string) => ({ onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => (lastFocus.current = { path, el: e.currentTarget }) });
   const insert = (tok: string) => {
@@ -657,6 +728,7 @@ const EmailFields: React.FC<{
           </>
         )}
       </div>
+      {shop && (shop.products.length > 0 || shop.offers.length > 0) && <ShopPanel shop={shop} email={email} setEmail={setEmail} />}
       <Field label="Button text" value={email.ctaText} onChange={(v) => setField('ctaText', v)} {...bind('ctaText')} />
       <Field label="Button link name (link table)" value={email.ctaLink} onChange={(v) => setField('ctaLink', v.toUpperCase().replace(/\s+/g, '_'))} />
       <Field label="Second button text (optional)" value={email.cta2Text} onChange={(v) => setField('cta2Text', v)} {...bind('cta2Text')} />

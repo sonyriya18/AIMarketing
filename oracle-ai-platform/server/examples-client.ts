@@ -214,7 +214,7 @@ const PAGE_SLOTS: [string, string][] = [
  * The sample pack for an account added as "Other account": its own name, website pages, colour,
  * description and country, read from what was entered and from its official website.
  */
-export function accountPack(brand: Brand): Pack {
+export function accountPack(brand: Brand, productPaths: string[] = []): Pack {
   const n = brand.displayName || "Your business";
   const site = brand.website || brand.responsysWebsite || "";
   let host = "";
@@ -236,8 +236,15 @@ export function accountPack(brand: Brand): Pack {
     .filter((x): x is { label: string; path: string } => !!x && x.path !== "/");
   const used = new Set<string>();
   const pages: Record<string, string> = { "/home": "/", "/": "/" };
+  // With a connected shop feed, the sample product pages are real product pages from it.
+  const shopPaths = productPaths.slice(0, 3);
   PAGE_SLOTS.forEach(([sample, neutral], i) => {
-    const mine = own[i]?.path;
+    if (shopPaths[i] && !used.has(shopPaths[i]!)) {
+      used.add(shopPaths[i]!);
+      pages[sample] = shopPaths[i]!;
+      return;
+    }
+    const mine = own[i - shopPaths.length]?.path;
     const path = mine && !used.has(mine) ? mine : neutral;
     used.add(path);
     pages[sample] = path;
@@ -320,9 +327,9 @@ export function accountPack(brand: Brand): Pack {
 }
 
 /** The client's pack: a template pack, or one made from an "Other account"'s own details. */
-function packFor(brand: Brand): Pack | undefined {
+function packFor(brand: Brand, productPaths: string[] = []): Pack | undefined {
   if (brand.template) return PACKS[brand.template];
-  return brand.displayName ? accountPack(brand) : undefined;
+  return brand.displayName ? accountPack(brand, productPaths) : undefined;
 }
 
 /** A sample website event in the client's own terms (unchanged when there is no client pack). */
@@ -334,8 +341,9 @@ export function clientExample(
   records: Rec[],
   brand: Brand,
   currency: string,
+  productPaths: string[] = [],
 ): Rec[] {
-  const p = packFor(brand);
+  const p = packFor(brand, productPaths);
   if (!p) return records;
   const page = (v: unknown) =>
     typeof v === "string" && p.pages[v] ? p.pages[v] : v;

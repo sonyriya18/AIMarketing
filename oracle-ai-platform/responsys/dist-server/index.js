@@ -271,7 +271,7 @@ function tenantOf(req) {
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { z as z2 } from "zod";
+import { z as z3 } from "zod";
 
 // server/config.ts
 import { z } from "zod";
@@ -1122,8 +1122,156 @@ function named(text2, name) {
   return text2.split("{n}").join(name);
 }
 
+// shared/contracts/drafts.ts
+import { z as z2 } from "zod";
+var text = (max) => z2.string().max(max);
+var httpsUrl = z2.string().max(1e3).regex(/^https:\/\/[^\s"'<>]+$/i);
+var ShopProductSchema = z2.object({
+  id: text(200),
+  title: z2.string().min(1).max(200),
+  url: httpsUrl,
+  image: httpsUrl.optional(),
+  price: z2.number().nonnegative().optional(),
+  salePrice: z2.number().nonnegative().optional(),
+  currency: z2.string().max(3).optional(),
+  category: text(80).optional()
+}).strict();
+var EmailContentSchema = z2.object({
+  subject: text(300),
+  preheader: text(300),
+  eyebrow: text(200),
+  headline: text(300),
+  heroSub: text(400),
+  heroImage: text(2e3),
+  trustBar: z2.boolean(),
+  greeting: z2.boolean(),
+  intro: text(5e3),
+  bulletsTitle: text(300),
+  bullets: z2.array(text(400)).max(12),
+  highlightType: z2.enum(["none", "price", "boleto", "discount", "nps", "steps", "promo", "offer"]),
+  highlightLabel: text(200),
+  highlightValue: text(1200),
+  highlightNote: text(400),
+  ctaText: text(120),
+  ctaLink: text(120),
+  cta2Text: text(120),
+  cta2Link: text(120),
+  secondaryText: text(1e3),
+  appBanner: z2.boolean(),
+  statsBand: z2.boolean(),
+  legal: text(4e3),
+  theme: z2.enum(["purple", "cyan", "navy", "green", "gold"]),
+  // Products copied from the company's shop feed (via the platform), with the date checked.
+  productsTitle: text(120).optional(),
+  productsCheckedAt: text(40).optional(),
+  products: z2.array(ShopProductSchema).max(6).optional()
+}).strict();
+var PushContentSchema = z2.object({ title: text(200), body: text(500), link: text(120), button1: text(60), button2: text(60), imageUrl: text(2e3) }).strict();
+var DraftContentSchema = z2.object({
+  email: EmailContentSchema,
+  sms: z2.object({ text: text(2e3) }).strict(),
+  push: PushContentSchema,
+  customEmailCode: z2.string().max(2e5).nullable().default(null),
+  preferencesLink: z2.boolean().default(false),
+  templateIds: z2.object({ email: text(80), sms: text(80), push: text(80) }).partial().default({}),
+  contentPack: z2.string().max(40).default("starter")
+}).strict();
+var GSM7 = new Set(
+  `@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
+\xD8\xF8\r\xC5\xE5\u0394_\u03A6\u0393\u039B\u03A9\u03A0\u03A8\u03A3\u0398\u039E\xC6\xE6\xDF\xC9 !"#\xA4%&'()*+,-./0123456789:;<=>?\xA1ABCDEFGHIJKLMNOPQRSTUVWXYZ\xC4\xD6\xD1\xDC\xA7\xBFabcdefghijklmnopqrstuvwxyz\xE4\xF6\xF1\xFC\xE0`.split("")
+);
+var GSM7_EXT = new Set("^{}\\[~]|\u20AC".split(""));
+function smsSegments(s2) {
+  let gsm = true;
+  let septets = 0;
+  for (const ch of s2) {
+    if (GSM7.has(ch)) septets += 1;
+    else if (GSM7_EXT.has(ch)) septets += 2;
+    else gsm = false;
+  }
+  if (gsm) return { characters: septets, segments: septets === 0 ? 0 : septets <= 160 ? 1 : Math.ceil(septets / 153), encoding: "GSM-7" };
+  const units = s2.length;
+  return { characters: units, segments: units === 0 ? 0 : units <= 70 ? 1 : Math.ceil(units / 67), encoding: "UCS-2" };
+}
+var TOKEN_RE = /\$\{([^}]{1,200})\}/g;
+var CLICK_RE = /clickthrough\(\s*'([^']*)'/g;
+var URL_RE = /\b(?:https?|javascript|data):[^\s"'<>)]+/gi;
+function validateDraft(content, opts) {
+  const errors = [];
+  const warnings = [];
+  const known = new Set(opts.knownTokens.map((t) => t.replace(/^\$\{|\}$/g, "").split("!")[0].trim()));
+  const scan = (channel, field, value) => {
+    for (const m of value.matchAll(TOKEN_RE)) {
+      const name = m[1].split("!")[0].trim();
+      if (name.startsWith("clickthrough(") || name.startsWith("form(")) continue;
+      if (!known.has(name) && !/^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)?$/.test(name)) {
+        errors.push({ channel, field, severity: "error", message: `"\${${name}}" is not a valid personalization token` });
+      } else if (!known.has(name)) {
+        warnings.push({ channel, field, severity: "warning", message: `"\${${name}}" is not in the account's known fields; confirm it exists in your profile list or PET` });
+      }
+    }
+    for (const m of value.matchAll(CLICK_RE)) {
+      if (!/^[A-Z0-9_]{1,60}$/.test(m[1])) errors.push({ channel, field, severity: "error", message: `Link-table name "${m[1]}" must use A\u2013Z, 0\u20139 and _` });
+    }
+    for (const m of value.matchAll(URL_RE)) {
+      const url = m[0];
+      if (!/^https:/i.test(url)) {
+        (url.toLowerCase().startsWith("http:") ? warnings : errors).push({ channel, field, severity: url.toLowerCase().startsWith("http:") ? "warning" : "error", message: `Unsafe or insecure link: ${url.slice(0, 80)}` });
+        continue;
+      }
+      if (opts.allowedLinkDomains.length) {
+        try {
+          const host = new URL(url).hostname.toLowerCase();
+          if (!opts.allowedLinkDomains.some((d) => host === d || host.endsWith(`.${d}`))) {
+            warnings.push({ channel, field, severity: "warning", message: `${host} is not in the account's allowed link domains` });
+          }
+        } catch {
+          errors.push({ channel, field, severity: "error", message: `Invalid URL: ${url.slice(0, 80)}` });
+        }
+      }
+    }
+  };
+  const e = content.email;
+  for (const [k, v] of Object.entries(e)) if (typeof v === "string") scan("email", k, v);
+  e.bullets.forEach((b, i) => scan("email", `bullets.${i}`, b));
+  (e.products || []).forEach((p2, i) => scan("email", `products.${i}`, `${p2.url} ${p2.image || ""}`));
+  if (e.products?.length) {
+    const t = Date.parse(e.productsCheckedAt || "");
+    if (!Number.isFinite(t) || Date.now() - t > 24 * 36e5)
+      warnings.push({ channel: "email", field: "products", severity: "warning", message: "Product prices were checked more than a day ago; refresh the shop feed in the platform and re-pick the products before launch" });
+  }
+  if (content.customEmailCode) {
+    scan("email", "customEmailCode", content.customEmailCode);
+    if (/<script\b|\son\w+\s*=|javascript:/i.test(content.customEmailCode)) errors.push({ channel: "email", field: "customEmailCode", severity: "error", message: "Scripts and inline event handlers are not allowed in email HTML" });
+  }
+  if (!e.subject.trim()) errors.push({ channel: "email", field: "subject", severity: "error", message: "Subject line is required" });
+  if (e.subject.length > 90) warnings.push({ channel: "email", field: "subject", severity: "warning", message: `Subject is ${e.subject.length} characters; many inboxes truncate long subjects` });
+  if (!e.ctaText.trim()) warnings.push({ channel: "email", field: "ctaText", severity: "warning", message: "No button text" });
+  if (e.ctaText.trim() && !/^[A-Z0-9_]{1,60}$/.test(e.ctaLink)) errors.push({ channel: "email", field: "ctaLink", severity: "error", message: "Button link must be a link-table name (A\u2013Z, 0\u20139, _)" });
+  if (e.heroImage && !/^https:\/\//.test(e.heroImage)) {
+    (e.heroImage.startsWith("data:") ? warnings : errors).push({
+      channel: "email",
+      field: "heroImage",
+      severity: e.heroImage.startsWith("data:") ? "warning" : "error",
+      message: e.heroImage.startsWith("data:") ? "Banner is an uploaded preview image; host it in the Responsys Content Library before launch" : "Banner image must be an https URL"
+    });
+  }
+  scan("sms", "text", content.sms.text);
+  const sms = smsSegments(content.sms.text.replace(/\$\{[^}]+\}/g, "XXXXXXXXXX"));
+  if (sms.segments > 1) warnings.push({ channel: "sms", field: "text", severity: "warning", message: `About ${sms.segments} SMS segments (${sms.encoding}) after personalization; check your provider's limits` });
+  if (content.sms.text && !/stop|sair|opt.?out|unsubscribe/i.test(content.sms.text)) {
+    warnings.push({ channel: "sms", field: "text", severity: "warning", message: "No opt-out wording found; confirm your account and country rules" });
+  }
+  const p = content.push;
+  for (const [k, v] of Object.entries(p)) scan("push", k, v);
+  if (p.title.length > 50) warnings.push({ channel: "push", field: "title", severity: "warning", message: `Title is ${p.title.length} characters; long titles are truncated on many devices` });
+  if (p.body.length > 120) warnings.push({ channel: "push", field: "body", severity: "warning", message: `Message is ${p.body.length} characters; long text is truncated on many devices` });
+  if (p.link && !/^[A-Z0-9_]{1,60}$/.test(p.link)) errors.push({ channel: "push", field: "link", severity: "error", message: "Push link must be a link-table name (A\u2013Z, 0\u20139, _)" });
+  return { tier: "local", label: "Local checks only \u2014 not validated by Responsys", passed: errors.length === 0, errors, warnings, sms };
+}
+
 // server/modules/identity/routes.ts
-var EmailSchema = z2.string().trim().toLowerCase().email().max(254);
+var EmailSchema = z3.string().trim().toLowerCase().email().max(254);
 async function upsertDevUser(tx, email, displayName) {
   const { rows } = await tx.query(
     `INSERT INTO users (email, display_name) VALUES ($1, $2)
@@ -1179,7 +1327,7 @@ function identityRoutes(cfg, db) {
       "/auth/dev-login",
       loginLimiter,
       ah(async (req, res) => {
-        const body = parse(z2.object({ email: EmailSchema, displayName: z2.string().trim().max(120).optional() }), req.body);
+        const body = parse(z3.object({ email: EmailSchema, displayName: z3.string().trim().max(120).optional() }), req.body);
         if (!isSigninAllowed(cfg, body.email)) throw new AppError("forbidden", "This email is not allowed to sign in to this app");
         const userId = await db.withSystem((tx) => upsertDevUser(tx, body.email, body.displayName || body.email.split("@")[0]));
         const s2 = await createSession(db, cfg, userId, "dev");
@@ -1271,7 +1419,7 @@ function identityRoutes(cfg, db) {
     "/session/workspace",
     requireAuth,
     ah(async (req, res) => {
-      const { workspaceId } = parse(z2.object({ workspaceId: z2.string().uuid() }), req.body);
+      const { workspaceId } = parse(z3.object({ workspaceId: z3.string().uuid() }), req.body);
       const a = req.auth;
       const m = await db.withUser(a.userId, (tx) => tx.query("SELECT 1 FROM memberships WHERE workspace_id = $1 AND user_id = $2", [workspaceId, a.userId]));
       if (!m.rowCount) throw notFound("Workspace");
@@ -1286,7 +1434,7 @@ function identityRoutes(cfg, db) {
       if (!cfg.ALLOW_WORKSPACE_CREATION) {
         throw new AppError("forbidden", "Workspace creation is managed by your administrator in this deployment");
       }
-      const { name } = parse(z2.object({ name: z2.string().trim().min(1).max(120) }), req.body);
+      const { name } = parse(z3.object({ name: z3.string().trim().min(1).max(120) }), req.body);
       const a = req.auth;
       const id = randomUUID();
       await db.withTenant({ workspaceId: id, userId: a.userId }, async (tx) => {
@@ -1314,10 +1462,10 @@ function identityRoutes(cfg, db) {
       res.json({ data: rows });
     })
   );
-  const MemberBody = z2.object({
+  const MemberBody = z3.object({
     email: EmailSchema,
-    role: z2.enum(ROLES),
-    grants: z2.array(z2.string()).max(10).default([])
+    role: z3.enum(ROLES),
+    grants: z3.array(z3.string()).max(10).default([])
   });
   const checkGrants = (role, grants) => {
     const bad = grants.filter((g) => !GRANTABLE[role].includes(g));
@@ -1371,36 +1519,42 @@ function identityRoutes(cfg, db) {
       res.json({ data: { ok: true } });
     })
   );
-  const AccountBody = z2.object({
-    name: z2.string().trim().min(1).max(120),
-    timezone: z2.string().refine(isValidTimeZone, "Unknown IANA timezone"),
-    currency: z2.string().trim().toUpperCase().refine(isValidCurrency, "Unknown ISO 4217 currency code"),
-    externalAccountId: z2.string().trim().max(120).optional().nullable(),
-    locale: z2.string().trim().max(20).optional(),
-    brand: z2.object({
-      officialWebsite: z2.string().trim().max(500).refine((value) => {
+  const AccountBody = z3.object({
+    name: z3.string().trim().min(1).max(120),
+    timezone: z3.string().refine(isValidTimeZone, "Unknown IANA timezone"),
+    currency: z3.string().trim().toUpperCase().refine(isValidCurrency, "Unknown ISO 4217 currency code"),
+    externalAccountId: z3.string().trim().max(120).optional().nullable(),
+    locale: z3.string().trim().max(20).optional(),
+    brand: z3.object({
+      officialWebsite: z3.string().trim().max(500).refine((value) => {
         try {
           return !value || Boolean(websiteUrl(value));
         } catch {
           return false;
         }
       }, "Use a public HTTPS website URL").optional(),
-      name: z2.string().trim().max(80).optional(),
-      senderName: z2.string().trim().max(80).optional(),
-      domain: z2.string().trim().max(120).regex(/^[a-z0-9.-]*$/i, "Domain may contain letters, digits, dots and hyphens").optional(),
-      allowedLinkDomains: z2.array(z2.string().trim().toLowerCase().max(120)).max(20).optional(),
+      name: z3.string().trim().max(80).optional(),
+      senderName: z3.string().trim().max(80).optional(),
+      domain: z3.string().trim().max(120).regex(/^[a-z0-9.-]*$/i, "Domain may contain letters, digits, dots and hyphens").optional(),
+      allowedLinkDomains: z3.array(z3.string().trim().toLowerCase().max(120)).max(20).optional(),
       // Other accounts: what the platform read from the official website (industry, colours,
       // logo, description and main pages). Used for email colours, logo and journey wording.
-      profile: z2.object({
-        industry: z2.string().refine((key) => Object.prototype.hasOwnProperty.call(INDUSTRIES, key), "Unknown industry").optional(),
-        primaryColor: z2.string().regex(/^#[0-9a-f]{6}$/i).optional(),
-        accentColor: z2.string().regex(/^#[0-9a-f]{6}$/i).optional(),
-        logo: z2.string().max(3e5).regex(/^(https:\/\/[^\s"'<>]+|data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[a-z0-9+/=]+)$/i, "Use an HTTPS or image data logo").optional(),
-        summary: z2.string().trim().max(600).optional(),
-        pages: z2.array(z2.object({ label: z2.string().trim().min(1).max(60), url: z2.string().trim().max(500).regex(/^https:\/\/[^\s"'<>]+$/i) }).strict()).max(8).optional()
+      profile: z3.object({
+        industry: z3.string().refine((key) => Object.prototype.hasOwnProperty.call(INDUSTRIES, key), "Unknown industry").optional(),
+        primaryColor: z3.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+        accentColor: z3.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+        logo: z3.string().max(3e5).regex(/^(https:\/\/[^\s"'<>]+|data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[a-z0-9+/=]+)$/i, "Use an HTTPS or image data logo").optional(),
+        summary: z3.string().trim().max(600).optional(),
+        pages: z3.array(z3.object({ label: z3.string().trim().min(1).max(60), url: z3.string().trim().max(500).regex(/^https:\/\/[^\s"'<>]+$/i) }).strict()).max(8).optional(),
+        // The company's shop feed: featured products and offers copied word for word.
+        shop: z3.object({
+          checkedAt: z3.string().max(40),
+          products: z3.array(ShopProductSchema).max(12),
+          offers: z3.array(z3.object({ title: z3.string().trim().min(1).max(160), text: z3.string().trim().max(600), url: z3.string().trim().max(1e3).regex(/^https:\/\/[^\s"'<>]+$/i) }).strict()).max(4)
+        }).strict().optional()
       }).strict().optional()
     }).optional(),
-    contentPack: z2.enum(["starter", "amil_example"]).optional()
+    contentPack: z3.enum(["starter", "amil_example"]).optional()
   });
   const ACCOUNT_COLUMNS = `id, name, external_account_id AS "externalAccountId", timezone, currency, locale, brand,
     content_pack AS "contentPack", data_revision AS "dataRevision", created_at AS "createdAt"`;
@@ -1463,7 +1617,7 @@ function identityRoutes(cfg, db) {
 import { Router as Router2 } from "express";
 import multer from "multer";
 import rateLimit2 from "express-rate-limit";
-import { z as z4 } from "zod";
+import { z as z5 } from "zod";
 
 // server/modules/imports/parse/text.ts
 import { parse as parseCsv } from "csv-parse/sync";
@@ -1656,7 +1810,7 @@ var JobRunner = class {
 };
 
 // server/modules/imports/formats.ts
-import { z as z3 } from "zod";
+import { z as z4 } from "zod";
 
 // server/modules/imports/parse/values.ts
 import Decimal from "decimal.js";
@@ -1956,43 +2110,43 @@ function normalizeChannel(raw) {
   if (n === "webpush") return "Web Push";
   return raw.trim().slice(0, 40);
 }
-var NumberFormatSchema = z3.object({
-  decimal: z3.enum([".", ","]),
-  thousands: z3.enum([",", ".", " ", ""])
+var NumberFormatSchema = z4.object({
+  decimal: z4.enum([".", ","]),
+  thousands: z4.enum([",", ".", " ", ""])
 }).refine((f) => f.decimal !== f.thousands, "Decimal and thousands separators must differ");
 var Common = {
-  encoding: z3.enum(ENCODINGS),
-  delimiter: z3.enum(DELIMITERS),
-  headerRowIndex: z3.number().int().min(0).max(14),
-  columns: z3.record(z3.string(), z3.number().int().min(0).max(199).nullable()),
+  encoding: z4.enum(ENCODINGS),
+  delimiter: z4.enum(DELIMITERS),
+  headerRowIndex: z4.number().int().min(0).max(14),
+  columns: z4.record(z4.string(), z4.number().int().min(0).max(199).nullable()),
   numberFormat: NumberFormatSchema,
-  currency: z3.string().regex(/^[A-Z]{3}$/),
-  timezoneConfirmed: z3.literal(true, { error: "Confirm that the file uses the account timezone" }),
-  datasetName: z3.string().trim().min(1).max(160),
-  targetDatasetId: z3.string().uuid().nullable().default(null)
+  currency: z4.string().regex(/^[A-Z]{3}$/),
+  timezoneConfirmed: z4.literal(true, { error: "Confirm that the file uses the account timezone" }),
+  datasetName: z4.string().trim().min(1).max(160),
+  targetDatasetId: z4.string().uuid().nullable().default(null)
 };
-var LegacyMappingSchema = z3.object({
-  format: z3.literal("legacy_summary"),
+var LegacyMappingSchema = z4.object({
+  format: z4.literal("legacy_summary"),
   ...Common,
-  asOfDate: z3.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Export date must be YYYY-MM-DD"),
-  windowEnd: z3.enum(["end_of_previous_day", "end_of_as_of_day"]),
-  rateScale: z3.enum(["percent", "fraction"]),
-  openRateMeaning: z3.enum(["unique", "total", "not_stated"]).optional(),
-  clickRateMeaning: z3.enum(["unique", "total", "not_stated"]).optional(),
-  conversionsMeaning: z3.enum(["events", "not_stated"]).optional(),
-  defaultChannel: z3.string().trim().min(1).max(40).optional()
+  asOfDate: z4.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Export date must be YYYY-MM-DD"),
+  windowEnd: z4.enum(["end_of_previous_day", "end_of_as_of_day"]),
+  rateScale: z4.enum(["percent", "fraction"]),
+  openRateMeaning: z4.enum(["unique", "total", "not_stated"]).optional(),
+  clickRateMeaning: z4.enum(["unique", "total", "not_stated"]).optional(),
+  conversionsMeaning: z4.enum(["events", "not_stated"]).optional(),
+  defaultChannel: z4.string().trim().min(1).max(40).optional()
 });
-var CampaignMappingSchema = z3.object({
-  format: z3.literal("campaign_metrics"),
+var CampaignMappingSchema = z4.object({
+  format: z4.literal("campaign_metrics"),
   ...Common,
-  dateFormat: z3.enum(DATE_FORMATS),
-  opensMeaning: z3.enum(["total", "unique"]).optional(),
-  clicksMeaning: z3.enum(["total", "unique"]).optional(),
-  coverageStart: z3.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  coverageEnd: z3.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  defaultChannel: z3.string().trim().min(1).max(40).optional()
+  dateFormat: z4.enum(DATE_FORMATS),
+  opensMeaning: z4.enum(["total", "unique"]).optional(),
+  clicksMeaning: z4.enum(["total", "unique"]).optional(),
+  coverageStart: z4.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  coverageEnd: z4.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  defaultChannel: z4.string().trim().min(1).max(40).optional()
 });
-var MappingSchema = z3.discriminatedUnion("format", [LegacyMappingSchema, CampaignMappingSchema]);
+var MappingSchema = z4.discriminatedUnion("format", [LegacyMappingSchema, CampaignMappingSchema]);
 var MAPPING_VERSION = 1;
 
 // server/modules/imports/validate.ts
@@ -3030,7 +3184,7 @@ function importRoutes(deps) {
     "/imports/:importId/reinspect",
     requirePermission("data.import"),
     ah(async (req, res) => {
-      const body = parse(z4.object({ encoding: z4.enum(ENCODINGS).optional(), delimiter: z4.enum(DELIMITERS).optional() }), req.body);
+      const body = parse(z5.object({ encoding: z5.enum(ENCODINGS).optional(), delimiter: z5.enum(DELIMITERS).optional() }), req.body);
       res.json({ data: await reinspectImport({ db, storage }, actor(req), uuidParam(req, "importId", "Import"), body) });
     })
   );
@@ -3064,7 +3218,7 @@ function importRoutes(deps) {
 
 // server/modules/datasets/routes.ts
 import { Router as Router3 } from "express";
-import { z as z5 } from "zod";
+import { z as z6 } from "zod";
 function datasetRoutes(deps) {
   const { db } = deps;
   const r = Router3();
@@ -3093,7 +3247,7 @@ function datasetRoutes(deps) {
     "/datasets/:datasetId/rollback",
     requirePermission("data.import"),
     ah(async (req, res) => {
-      const { versionId } = parse(z5.object({ versionId: z5.string().uuid() }), req.body);
+      const { versionId } = parse(z6.object({ versionId: z6.string().uuid() }), req.body);
       res.json({ data: await rollbackDataset(db, { ...tenantOf(req), requestId: req.requestId }, uuidParam(req, "datasetId", "Dataset"), versionId) });
     })
   );
@@ -3112,7 +3266,7 @@ import { Router as Router4 } from "express";
 import rateLimit3 from "express-rate-limit";
 
 // shared/contracts/reports.ts
-import { z as z6 } from "zod";
+import { z as z7 } from "zod";
 
 // shared/time/periods.ts
 var PERIOD_PRESETS = [
@@ -3241,37 +3395,37 @@ function monthsBetween(start, endExclusive) {
 }
 
 // shared/contracts/reports.ts
-var PeriodSchema = z6.object({
-  preset: z6.enum(PERIOD_PRESETS),
-  startDate: z6.string().optional(),
-  endDate: z6.string().optional()
+var PeriodSchema = z7.object({
+  preset: z7.enum(PERIOD_PRESETS),
+  startDate: z7.string().optional(),
+  endDate: z7.string().optional()
 });
-var OverviewRequestSchema = z6.object({
-  accountId: z6.string().uuid(),
-  datasetId: z6.string().uuid(),
+var OverviewRequestSchema = z7.object({
+  accountId: z7.string().uuid(),
+  datasetId: z7.string().uuid(),
   /** Campaign-grain datasets use a period; legacy summary datasets use a declared window. */
   period: PeriodSchema.optional(),
-  windowKey: z6.string().max(60).optional(),
-  comparison: z6.enum(COMPARISON_POLICIES).default("preceding_equal_duration"),
-  channels: z6.array(z6.string().max(40)).max(10).default([])
+  windowKey: z7.string().max(60).optional(),
+  comparison: z7.enum(COMPARISON_POLICIES).default("preceding_equal_duration"),
+  channels: z7.array(z7.string().max(40)).max(10).default([])
 });
-var CampaignReportRequestSchema = z6.object({
-  accountId: z6.string().uuid(),
-  datasetId: z6.string().uuid(),
-  campaignId: z6.string().uuid(),
+var CampaignReportRequestSchema = z7.object({
+  accountId: z7.string().uuid(),
+  datasetId: z7.string().uuid(),
+  campaignId: z7.string().uuid(),
   period: PeriodSchema.optional(),
-  comparison: z6.enum(COMPARISON_POLICIES).default("preceding_equal_duration"),
-  benchmark: z6.discriminatedUnion("type", [
-    z6.object({ type: z6.literal("account_period") }),
-    z6.object({ type: z6.literal("campaign"), campaignId: z6.string().uuid() }),
-    z6.object({ type: z6.literal("none") })
+  comparison: z7.enum(COMPARISON_POLICIES).default("preceding_equal_duration"),
+  benchmark: z7.discriminatedUnion("type", [
+    z7.object({ type: z7.literal("account_period") }),
+    z7.object({ type: z7.literal("campaign"), campaignId: z7.string().uuid() }),
+    z7.object({ type: z7.literal("none") })
   ]).default({ type: "account_period" })
 });
-var ComparisonRequestSchema = z6.object({
-  accountId: z6.string().uuid(),
-  datasetId: z6.string().uuid(),
-  campaignIds: z6.array(z6.string().uuid()).min(2).max(10),
-  baselineCampaignId: z6.string().uuid().optional(),
+var ComparisonRequestSchema = z7.object({
+  accountId: z7.string().uuid(),
+  datasetId: z7.string().uuid(),
+  campaignIds: z7.array(z7.string().uuid()).min(2).max(10),
+  baselineCampaignId: z7.string().uuid().optional(),
   period: PeriodSchema.optional()
 });
 
@@ -4698,7 +4852,7 @@ data: ${JSON.stringify(e)}
 
 // server/modules/connections/routes.ts
 import { Router as Router6 } from "express";
-import { z as z7 } from "zod";
+import { z as z8 } from "zod";
 
 // server/integrations/responsys/client.ts
 import { readFileSync } from "node:fs";
@@ -5017,10 +5171,10 @@ function connectionRoutes(deps) {
       const t = tenantOf(req);
       const accountId = uuidParam(req, "accountId", "Account");
       const b = parse(
-        z7.object({
-          displayName: z7.string().trim().min(1).max(120),
-          loginBaseUrl: z7.string().trim().url(),
-          credentialRef: z7.string().trim().regex(/^(file|env):[A-Za-z0-9_.-]{1,80}$/, "Use a server-side secret reference such as env:MAIN or file:main")
+        z8.object({
+          displayName: z8.string().trim().min(1).max(120),
+          loginBaseUrl: z8.string().trim().url(),
+          credentialRef: z8.string().trim().regex(/^(file|env):[A-Za-z0-9_.-]{1,80}$/, "Use a server-side secret reference such as env:MAIN or file:main")
         }),
         req.body
       );
@@ -5069,7 +5223,7 @@ function connectionRoutes(deps) {
     ah(async (req, res) => {
       const t = tenantOf(req);
       const id = uuidParam(req, "connectionId", "Connection");
-      const b = parse(z7.object({ syncEnabled: z7.boolean().optional(), disabled: z7.boolean().optional() }), req.body);
+      const b = parse(z8.object({ syncEnabled: z8.boolean().optional(), disabled: z8.boolean().optional() }), req.body);
       const row2 = await db.withTenant(t, async (tx) => {
         const c = await tx.query("SELECT 1 FROM connections WHERE id = $1", [id]);
         if (!c.rowCount) throw notFound("Connection");
@@ -5167,7 +5321,7 @@ function connectionRoutes(deps) {
 
 // server/modules/connections/diagnostics.ts
 import { Router as Router7 } from "express";
-import { z as z8 } from "zod";
+import { z as z9 } from "zod";
 
 // shared/contracts/connect.ts
 var CONNECT_DOCS = "https://docs.oracle.com/en/cloud/saas/marketing/responsys-develop/API/REST/AdvancedAPI/";
@@ -5188,9 +5342,9 @@ function connectAdvice(category, message = "") {
 }
 
 // server/modules/connections/diagnostics.ts
-var day = z8.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v, "Use a valid calendar date");
+var day = z9.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v, "Use a valid calendar date");
 function range(input, timezone) {
-  const v = parse(z8.object({ from: day.optional(), to: day.optional() }), input);
+  const v = parse(z9.object({ from: day.optional(), to: day.optional() }), input);
   const to = v.to ?? localDate(/* @__PURE__ */ new Date(), timezone);
   const from = v.from ?? addDays(to, -13);
   if (from > to || diffDays(from, addDays(to, 1)) > 90) throw new AppError("unprocessable", "Choose a date range of 1\u201390 days.");
@@ -5266,24 +5420,24 @@ function connectDiagnosticsRoutes(db) {
 // server/modules/scenarios/routes.ts
 import { createHash as createHash5 } from "node:crypto";
 import { Router as Router8 } from "express";
-import { z as z10 } from "zod";
+import { z as z11 } from "zod";
 
 // shared/scenario/engine.ts
 import Decimal4 from "decimal.js";
-import { z as z9 } from "zod";
+import { z as z10 } from "zod";
 var SCENARIO_ALGORITHM = "planning-scenario-2026-10-15.1";
 var D2 = Decimal4.clone({ precision: 40, rounding: Decimal4.ROUND_HALF_EVEN });
-var dec = z9.string().regex(/^\d+(\.\d+)?$/, "Use a non-negative decimal number");
-var Input = z9.object({
+var dec = z10.string().regex(/^\d+(\.\d+)?$/, "Use a non-negative decimal number");
+var Input = z10.object({
   low: dec,
   base: dec,
   high: dec,
-  source: z9.string().max(80).default("user_assumption"),
-  note: z9.string().max(300).optional()
+  source: z10.string().max(80).default("user_assumption"),
+  note: z10.string().max(300).optional()
 });
 var OptionalInput = Input.nullable().default(null);
-var ScenarioInputsSchema = z9.object({
-  currency: z9.string().regex(/^[A-Z]{3}$/),
+var ScenarioInputsSchema = z10.object({
+  currency: z10.string().regex(/^[A-Z]{3}$/),
   eligibleAudience: Input,
   deliveryProbability: Input,
   conversionProbability: Input,
@@ -5292,13 +5446,13 @@ var ScenarioInputsSchema = z9.object({
   variableCostPerOrder: OptionalInput,
   campaignCost: OptionalInput,
   baselineConversionProbability: OptionalInput,
-  launchSchedule: z9.object({
-    weekday: z9.number().int().min(1).max(7).nullable(),
-    time: z9.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
-    timezone: z9.string().max(120),
-    basis: z9.enum(["hour", "weekday", "baseline"]),
-    expectedOpenRate: z9.number().nonnegative().nullable(),
-    expectedClickRate: z9.number().nonnegative().nullable()
+  launchSchedule: z10.object({
+    weekday: z10.number().int().min(1).max(7).nullable(),
+    time: z10.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+    timezone: z10.string().max(120),
+    basis: z10.enum(["hour", "weekday", "baseline"]),
+    expectedOpenRate: z10.number().nonnegative().nullable(),
+    expectedClickRate: z10.number().nonnegative().nullable()
   }).optional()
 }).superRefine((v, ctx) => {
   const entries = Object.entries(v).filter(([k, x]) => !["currency", "launchSchedule"].includes(k) && x);
@@ -5382,7 +5536,7 @@ function scenarioRoutes(deps) {
     ah(async (req, res) => {
       const t = tenantOf(req);
       const b = parse(
-        z10.object({ accountId: z10.string().uuid(), name: z10.string().trim().min(1).max(160), baselineReportId: z10.string().uuid().nullable().default(null), inputs: z10.unknown() }),
+        z11.object({ accountId: z11.string().uuid(), name: z11.string().trim().min(1).max(160), baselineReportId: z11.string().uuid().nullable().default(null), inputs: z11.unknown() }),
         req.body
       );
       const parsed = ScenarioInputsSchema.safeParse(b.inputs);
@@ -5465,133 +5619,6 @@ function scenarioRoutes(deps) {
 import { createHash as createHash6 } from "node:crypto";
 import { Router as Router9 } from "express";
 import { z as z14 } from "zod";
-
-// shared/contracts/drafts.ts
-import { z as z11 } from "zod";
-var text = (max) => z11.string().max(max);
-var EmailContentSchema = z11.object({
-  subject: text(300),
-  preheader: text(300),
-  eyebrow: text(200),
-  headline: text(300),
-  heroSub: text(400),
-  heroImage: text(2e3),
-  trustBar: z11.boolean(),
-  greeting: z11.boolean(),
-  intro: text(5e3),
-  bulletsTitle: text(300),
-  bullets: z11.array(text(400)).max(12),
-  highlightType: z11.enum(["none", "price", "boleto", "discount", "nps", "steps", "promo", "offer"]),
-  highlightLabel: text(200),
-  highlightValue: text(1200),
-  highlightNote: text(400),
-  ctaText: text(120),
-  ctaLink: text(120),
-  cta2Text: text(120),
-  cta2Link: text(120),
-  secondaryText: text(1e3),
-  appBanner: z11.boolean(),
-  statsBand: z11.boolean(),
-  legal: text(4e3),
-  theme: z11.enum(["purple", "cyan", "navy", "green", "gold"])
-}).strict();
-var PushContentSchema = z11.object({ title: text(200), body: text(500), link: text(120), button1: text(60), button2: text(60), imageUrl: text(2e3) }).strict();
-var DraftContentSchema = z11.object({
-  email: EmailContentSchema,
-  sms: z11.object({ text: text(2e3) }).strict(),
-  push: PushContentSchema,
-  customEmailCode: z11.string().max(2e5).nullable().default(null),
-  preferencesLink: z11.boolean().default(false),
-  templateIds: z11.object({ email: text(80), sms: text(80), push: text(80) }).partial().default({}),
-  contentPack: z11.string().max(40).default("starter")
-}).strict();
-var GSM7 = new Set(
-  `@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
-\xD8\xF8\r\xC5\xE5\u0394_\u03A6\u0393\u039B\u03A9\u03A0\u03A8\u03A3\u0398\u039E\xC6\xE6\xDF\xC9 !"#\xA4%&'()*+,-./0123456789:;<=>?\xA1ABCDEFGHIJKLMNOPQRSTUVWXYZ\xC4\xD6\xD1\xDC\xA7\xBFabcdefghijklmnopqrstuvwxyz\xE4\xF6\xF1\xFC\xE0`.split("")
-);
-var GSM7_EXT = new Set("^{}\\[~]|\u20AC".split(""));
-function smsSegments(s2) {
-  let gsm = true;
-  let septets = 0;
-  for (const ch of s2) {
-    if (GSM7.has(ch)) septets += 1;
-    else if (GSM7_EXT.has(ch)) septets += 2;
-    else gsm = false;
-  }
-  if (gsm) return { characters: septets, segments: septets === 0 ? 0 : septets <= 160 ? 1 : Math.ceil(septets / 153), encoding: "GSM-7" };
-  const units = s2.length;
-  return { characters: units, segments: units === 0 ? 0 : units <= 70 ? 1 : Math.ceil(units / 67), encoding: "UCS-2" };
-}
-var TOKEN_RE = /\$\{([^}]{1,200})\}/g;
-var CLICK_RE = /clickthrough\(\s*'([^']*)'/g;
-var URL_RE = /\b(?:https?|javascript|data):[^\s"'<>)]+/gi;
-function validateDraft(content, opts) {
-  const errors = [];
-  const warnings = [];
-  const known = new Set(opts.knownTokens.map((t) => t.replace(/^\$\{|\}$/g, "").split("!")[0].trim()));
-  const scan = (channel, field, value) => {
-    for (const m of value.matchAll(TOKEN_RE)) {
-      const name = m[1].split("!")[0].trim();
-      if (name.startsWith("clickthrough(") || name.startsWith("form(")) continue;
-      if (!known.has(name) && !/^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)?$/.test(name)) {
-        errors.push({ channel, field, severity: "error", message: `"\${${name}}" is not a valid personalization token` });
-      } else if (!known.has(name)) {
-        warnings.push({ channel, field, severity: "warning", message: `"\${${name}}" is not in the account's known fields; confirm it exists in your profile list or PET` });
-      }
-    }
-    for (const m of value.matchAll(CLICK_RE)) {
-      if (!/^[A-Z0-9_]{1,60}$/.test(m[1])) errors.push({ channel, field, severity: "error", message: `Link-table name "${m[1]}" must use A\u2013Z, 0\u20139 and _` });
-    }
-    for (const m of value.matchAll(URL_RE)) {
-      const url = m[0];
-      if (!/^https:/i.test(url)) {
-        (url.toLowerCase().startsWith("http:") ? warnings : errors).push({ channel, field, severity: url.toLowerCase().startsWith("http:") ? "warning" : "error", message: `Unsafe or insecure link: ${url.slice(0, 80)}` });
-        continue;
-      }
-      if (opts.allowedLinkDomains.length) {
-        try {
-          const host = new URL(url).hostname.toLowerCase();
-          if (!opts.allowedLinkDomains.some((d) => host === d || host.endsWith(`.${d}`))) {
-            warnings.push({ channel, field, severity: "warning", message: `${host} is not in the account's allowed link domains` });
-          }
-        } catch {
-          errors.push({ channel, field, severity: "error", message: `Invalid URL: ${url.slice(0, 80)}` });
-        }
-      }
-    }
-  };
-  const e = content.email;
-  for (const [k, v] of Object.entries(e)) if (typeof v === "string") scan("email", k, v);
-  e.bullets.forEach((b, i) => scan("email", `bullets.${i}`, b));
-  if (content.customEmailCode) {
-    scan("email", "customEmailCode", content.customEmailCode);
-    if (/<script\b|\son\w+\s*=|javascript:/i.test(content.customEmailCode)) errors.push({ channel: "email", field: "customEmailCode", severity: "error", message: "Scripts and inline event handlers are not allowed in email HTML" });
-  }
-  if (!e.subject.trim()) errors.push({ channel: "email", field: "subject", severity: "error", message: "Subject line is required" });
-  if (e.subject.length > 90) warnings.push({ channel: "email", field: "subject", severity: "warning", message: `Subject is ${e.subject.length} characters; many inboxes truncate long subjects` });
-  if (!e.ctaText.trim()) warnings.push({ channel: "email", field: "ctaText", severity: "warning", message: "No button text" });
-  if (e.ctaText.trim() && !/^[A-Z0-9_]{1,60}$/.test(e.ctaLink)) errors.push({ channel: "email", field: "ctaLink", severity: "error", message: "Button link must be a link-table name (A\u2013Z, 0\u20139, _)" });
-  if (e.heroImage && !/^https:\/\//.test(e.heroImage)) {
-    (e.heroImage.startsWith("data:") ? warnings : errors).push({
-      channel: "email",
-      field: "heroImage",
-      severity: e.heroImage.startsWith("data:") ? "warning" : "error",
-      message: e.heroImage.startsWith("data:") ? "Banner is an uploaded preview image; host it in the Responsys Content Library before launch" : "Banner image must be an https URL"
-    });
-  }
-  scan("sms", "text", content.sms.text);
-  const sms = smsSegments(content.sms.text.replace(/\$\{[^}]+\}/g, "XXXXXXXXXX"));
-  if (sms.segments > 1) warnings.push({ channel: "sms", field: "text", severity: "warning", message: `About ${sms.segments} SMS segments (${sms.encoding}) after personalization; check your provider's limits` });
-  if (content.sms.text && !/stop|sair|opt.?out|unsubscribe/i.test(content.sms.text)) {
-    warnings.push({ channel: "sms", field: "text", severity: "warning", message: "No opt-out wording found; confirm your account and country rules" });
-  }
-  const p = content.push;
-  for (const [k, v] of Object.entries(p)) scan("push", k, v);
-  if (p.title.length > 50) warnings.push({ channel: "push", field: "title", severity: "warning", message: `Title is ${p.title.length} characters; long titles are truncated on many devices` });
-  if (p.body.length > 120) warnings.push({ channel: "push", field: "body", severity: "warning", message: `Message is ${p.body.length} characters; long text is truncated on many devices` });
-  if (p.link && !/^[A-Z0-9_]{1,60}$/.test(p.link)) errors.push({ channel: "push", field: "link", severity: "error", message: "Push link must be a link-table name (A\u2013Z, 0\u20139, _)" });
-  return { tier: "local", label: "Local checks only \u2014 not validated by Responsys", passed: errors.length === 0, errors, warnings, sms };
-}
 
 // shared/creative/tokens.ts
 var KNOWN_RPL_TOKENS = [

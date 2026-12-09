@@ -1,7 +1,7 @@
 {
  "created": "2026-12-07T12:24:03.751Z",
  "protectedDir": "AIMarketing",
- "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content, Period dates, and website colours, logo, industry journeys and strategies for Other accounts on 2026-12-08 at the user's request (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
+ "lineage": "Supplied Responsys Windows release (AIMarketing-Claude-Upload.zip, exported 2026-11-16) plus the Endeavour content pack (2026-12-07), changed to Endeavour Group content on 2026-12-08 at the user's request, plus Other-account content, Period dates, and website colours, logo, industry journeys and strategies for Other accounts on 2026-12-08 at the user's request, plus products and offers from the company's online shop on 2026-12-09 at the user's request (see docs/RESPONSYS_SSO.md, 'Changes to the supplied Responsys')",
  "excludedDirs": [
   "node_modules",
   ".git",
@@ -22,7 +22,7 @@
   "/^responsys_credentials\\.env$/",
   "/^config\\/responsys-credentials\\.json$/"
  ],
- "file_count": 188,
+ "file_count": 189,
  "files": [
   {
    "path": ".env.example",
@@ -366,8 +366,8 @@
   },
   {
    "path": "server/modules/identity/routes.ts",
-   "bytes": 18547,
-   "sha256": "a58431fa709340bef254b2ba0904dd0edcec00745ff56bf5b27fc1d463b6de08"
+   "bytes": 19135,
+   "sha256": "0a26c85545280b7439eb291dcef15de37e0ec6f2020e4e9b90b7ee8b5e41430b"
   },
   {
    "path": "server/modules/imports/formats.ts",
@@ -506,8 +506,8 @@
   },
   {
    "path": "shared/contracts/drafts.ts",
-   "bytes": 8468,
-   "sha256": "c09fea377a65657ac2511f84c1459f238330a73024f7c849f10ef6a595f95954"
+   "bytes": 9853,
+   "sha256": "e1de1df9126e50b6856aca4c443bc04210d1cc6d6b0c1100c80573d21e90726c"
   },
   {
    "path": "shared/contracts/reports.ts",
@@ -616,8 +616,8 @@
   },
   {
    "path": "src/components/CampaignBuilder.tsx",
-   "bytes": 62965,
-   "sha256": "015c53dc9026fdc5dd71072f6f2aefdd18c9f0e9fb15e04b1a1ecee9a2696a1a"
+   "bytes": 67079,
+   "sha256": "3c22b6475fff2bb5c53b077631a24d44343089484dd47fda5ee23129f536e82d"
   },
   {
    "path": "src/components/ComparativeBattlecard.tsx",
@@ -716,8 +716,8 @@
   },
   {
    "path": "src/data/amilTemplates.ts",
-   "bytes": 38502,
-   "sha256": "a6efac83255389314d2ae32d97b57ab284e3379546d2ee4428bd996cdb932d0c"
+   "bytes": 38741,
+   "sha256": "d0161b4cd2c5a76ba12d2824882da03d337a6e5815f0e2d5cedded5d8f302e06"
   },
   {
    "path": "src/features/data/DataPage.tsx",
@@ -786,8 +786,8 @@
   },
   {
    "path": "src/lib/types.ts",
-   "bytes": 3599,
-   "sha256": "8758f7c6750de1362812b162a9050193e215b14bdf06d7d50d06240cb9e9f1ab"
+   "bytes": 3867,
+   "sha256": "250a9e354d0be50dbae82346eae4838570dfcf5c15078212697087651891f554"
   },
   {
    "path": "src/main.tsx",
@@ -801,8 +801,8 @@
   },
   {
    "path": "src/utils/rplEngine.ts",
-   "bytes": 24022,
-   "sha256": "f77637b7b00a2d7f39ba847c9c0e6c5c5606522a4f3b433cf659442af16d0b32"
+   "bytes": 27536,
+   "sha256": "ad8d6b02f890efeca5e920be35b8a60b49876147ff7fdf26422de13b0bd0ca84"
   },
   {
    "path": "tests/contract/responsys.test.ts",
@@ -935,6 +935,11 @@
    "sha256": "dcd3cd1fd001f563faf823bca36fb6e271938b02e607f2d6e563d9729696e78b"
   },
   {
+   "path": "tests/unit/shop-products.test.ts",
+   "bytes": 2681,
+   "sha256": "8c3ad40111522c5ff4774d740686a1de67a36e8c53313c4ceb035ae92ed12fba"
+  },
+  {
    "path": "tests/unit/strategy-flows.test.ts",
    "bytes": 4558,
    "sha256": "9c294e8d34daf3127d1cbf798ce806e473b905ef10ca5432898290c997b9455b"
@@ -965,5 +970,5 @@
    "sha256": "f158d2551ac2bb78db24a8da2d89204bbc699b4a459f993ba01f70b7dd39b3ac"
   }
  ],
- "updated": "2026-12-08"
+ "updated": "2026-12-09"
 }

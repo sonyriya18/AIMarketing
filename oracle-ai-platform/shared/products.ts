@@ -221,3 +221,169 @@ export function blockDrift(block: ProductBlockData, current: Product[]) {
   }
   return { gone, soldOut, repriced };
 }
+
+/* ---------------- Product pages (Infinity) and product audiences (Unity) ---------------- */
+
+/** "/products/blue-tent" from a full address or a page path; lower case, no trailing slash. */
+export function pagePath(v: string) {
+  let p = v.trim();
+  try {
+    if (/^https?:\/\//i.test(p)) p = new URL(p).pathname;
+  } catch {
+    /* keep as is */
+  }
+  p = p.split(/[?#]/)[0]!.replace(/\/+$/, "").toLowerCase();
+  return p || "/";
+}
+
+export type PageInsight = "sold_out_traffic" | "sale_low_traffic" | "popular" | "steady";
+
+export interface ProductPageRow {
+  product: Product;
+  page: string;
+  key: string;
+  views: number;
+  sessions: number | null;
+  conversion: number | null;
+  insight: PageInsight;
+}
+
+/**
+ * Website pages that are product pages in the catalogue, with what to do about each: sold-out
+ * products that still get visits, products on sale that few people see, and the most viewed ones.
+ */
+export function productPages(
+  pages: { key: string; label: string; values: Record<string, number | null> }[],
+  products: Product[],
+) {
+  const byPath = new Map<string, Product>();
+  for (const p of products) byPath.set(pagePath(p.url), p);
+  const rows: Omit<ProductPageRow, "insight">[] = [];
+  for (const e of pages) {
+    const product = byPath.get(pagePath(e.label));
+    if (!product || pagePath(e.label) === "/") continue;
+    rows.push({
+      product,
+      page: e.label,
+      key: e.key,
+      views: e.values.views ?? 0,
+      sessions: e.values.sessions ?? null,
+      conversion: e.values.conversion ?? null,
+    });
+  }
+  const sorted = [...rows].sort((a, b) => b.views - a.views);
+  const median = sorted.length ? sorted[Math.floor(sorted.length / 2)]!.views : 0;
+  // "Popular": the most viewed third of the products people can buy.
+  const buyable = sorted.filter((r) => r.product.availability !== "out_of_stock");
+  const top = new Set(buyable.slice(0, Math.max(1, Math.ceil(buyable.length / 3))).map((r) => r.key));
+  const out: ProductPageRow[] = sorted.map((r) => ({
+    ...r,
+    insight:
+      r.product.availability === "out_of_stock" && r.views > 0
+        ? "sold_out_traffic"
+        : onSale(r.product) && r.views <= median && sorted.length > 1
+          ? "sale_low_traffic"
+          : top.has(r.key)
+            ? "popular"
+            : "steady",
+  }));
+  const allViews = pages.reduce((t, e) => t + (e.values.views ?? 0), 0);
+  const productViews = rows.reduce((t, r) => t + r.views, 0);
+  return {
+    rows: out,
+    pagesChecked: pages.length,
+    productViews,
+    share: allViews ? productViews / allViews : null,
+    soldOutViews: out.filter((r) => r.insight === "sold_out_traffic").reduce((t, r) => t + r.views, 0),
+  };
+}
+
+export interface ProductAudience {
+  id: string;
+  name: string;
+  who: string;
+  /** Plain words for the Audience Builder (the AI maps them to this source's fields). */
+  request: string;
+  activation: string;
+  size: { products: number; onSale: number };
+}
+
+/** Audience ideas from the catalogue: interest in a category, sale seekers, sold-out interest. */
+export function productAudiences(c: Pick<Catalog, "products" | "categories">, brand: string): ProductAudience[] {
+  const out: ProductAudience[] = [];
+  for (const cat of c.categories.slice(0, 4)) {
+    const items = c.products.filter((p) => p.category === cat.name);
+    const sale = items.filter(onSale).length;
+    out.push({
+      id: "cat:" + cat.name,
+      name: `${cat.name} browsers`,
+      who: `Viewed ${cat.name} products in the last 30 days and did not buy`,
+      request: `People who viewed ${cat.name} product pages in the last 30 days and did not purchase, with email consent`,
+      activation: sale
+        ? `Email "Picked for you: ${cat.name}" with the ${Math.min(sale, 3)} biggest ${cat.name} savings`
+        : `Email "Picked for you: ${cat.name}" with ${Math.min(items.length, 3)} in-stock ${cat.name} products`,
+      size: { products: items.length, onSale: sale },
+    });
+  }
+  const saleAll = c.products.filter(onSale);
+  if (saleAll.length)
+    out.push({
+      id: "sale",
+      name: "Deal seekers",
+      who: "Opened or clicked a sale email in the last 90 days",
+      request: "People who clicked a sale or offer email in the last 90 days, with email consent",
+      activation: `Email the ${Math.min(saleAll.length, 6)} biggest savings in the ${brand} shop`,
+      size: { products: saleAll.length, onSale: saleAll.length },
+    });
+  const sold = c.products.filter((p) => p.availability === "out_of_stock");
+  if (sold.length)
+    out.push({
+      id: "soldout",
+      name: "Waiting for stock",
+      who: "Viewed a product that is now out of stock",
+      request: "People who viewed a product page in the last 14 days and did not purchase, with email consent",
+      activation: `Back-in-stock alert, with in-stock alternatives from the same category meanwhile (${sold.length} products out of stock)`,
+      size: { products: sold.length, onSale: 0 },
+    });
+  return out;
+}
+
+/**
+ * Product pages used in synthetic sample data when a shop feed is connected: one on sale, one out
+ * of stock (if any) and one popular in-stock product, so every product insight can be shown.
+ */
+export function sampleProductPaths(c: Pick<Catalog, "products">) {
+  const ps = c.products.filter((p) => p.url);
+  const picks = [
+    ps.find((p) => onSale(p) && p.availability !== "out_of_stock"),
+    ps.find((p) => p.availability === "out_of_stock"),
+    ps.find((p) => !onSale(p) && p.availability !== "out_of_stock" && p.image),
+    ...ps,
+  ].filter((p): p is Product => !!p);
+  const out: string[] = [];
+  for (const p of picks) {
+    const path = pagePath(p.url);
+    if (path !== "/" && !out.includes(path)) out.push(path);
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+/** The catalogue as an approved document for AI answers and drafts (only facts from the feed). */
+export function catalogDocument(c: Catalog, brand = "The company") {
+  if (!c.products?.length && !c.offers?.length) return null;
+  const sale = c.products.filter(onSale).sort((a, b) => discountPct(b) - discountPct(a));
+  const sold = c.products.filter((p) => p.availability === "out_of_stock").length;
+  const lines = [
+    `${brand} online shop: ${c.products.length} products in ${c.categories.length} categories, ${sale.length} on sale, ${sold} out of stock (checked ${c.checkedAt || "unknown"}).`,
+    c.categories.length ? `Largest categories: ${c.categories.slice(0, 8).map((x) => `${x.name} (${x.count})`).join(", ")}.` : "",
+    ...c.offers.slice(0, 6).map((o) => `Offer "${o.title}": ${o.text} (${o.url})`),
+    ...sale.slice(0, 8).map((p) => `On sale: ${p.title} ${priceText(p)} (${p.url})`),
+    "Prices and offers may only be quoted exactly as listed here, with the date they were checked.",
+  ].filter(Boolean);
+  return {
+    id: "shop-catalogue",
+    title: `${brand}: products and offers from the shop feed`,
+    content: lines.join("\n").slice(0, 4000),
+  };
+}
